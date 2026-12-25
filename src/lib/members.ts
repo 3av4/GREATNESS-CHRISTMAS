@@ -1,0 +1,79 @@
+export type Frame = "neon" | "gold" | "segmented" | "double" | "corner";
+export type Rank = "admin" | "owner" | "member";
+
+export type CardStyle = {
+  cardColor: string;
+  borderColor: string;
+  frameStyle: Frame;
+  nameColor: string;
+  emblems: string[];
+};
+
+export type Member = {
+  id: string;
+  nick: string;
+  nickEn: string;
+  real: string;
+  realEn: string;
+  age: number;
+  country: string;
+  countryEn: string;
+  rank: Rank;
+  isOwner?: boolean;
+  motto: string;
+  badges: string[];
+  instagram: string;
+  instagramHandle: string;
+  image: string;
+  style: CardStyle;
+};
+
+const s = (frameStyle: Frame, borderColor: string, cardColor: string, nameColor: string): CardStyle => ({
+  frameStyle, borderColor, cardColor, nameColor, emblems: [],
+});
+
+export const MEMBERS: Member[] = [
+  { id: "m_abd1", nick: "عبد الأول", nickEn: "Abd I", real: "عبد النور", realEn: "Abdennour", age: 20, country: "الجزائر", countryEn: "Algeria", rank: "admin", isOwner: true, motto: "روح وقلب العظمة", badges: ["👑", "⚡"], instagram: "https://www.instagram.com/i34av_?dmpr=MW15eHJ3NWRwd2o0YQ==", instagramHandle: "@i34av_", image: "/members/m_abd1.png", style: s("neon", "#FF0040", "#2a0608", "#FFD700") },
+  { id: "m_hassan", nick: "حسن", nickEn: "Hassan", real: "حسن", realEn: "Hassan", age: 17, country: "لبنان", countryEn: "Lebanon", rank: "owner", motto: "مؤسس العظمة", badges: ["❄️"], instagram: "https://www.instagram.com/xflay_17sn01", instagramHandle: "@xflay_17sn01", image: "/members/m_hassan.webp", style: s("gold", "#FFD700", "#2a1f06", "#FFD700") },
+  { id: "m_abd2", nick: "عبد الثاني", nickEn: "Abd II", real: "عبد خالق", realEn: "Abdelkhalek", age: 17, country: "الجزائر", countryEn: "Algeria", rank: "member", motto: "عظيم عظمة", badges: [], instagram: "https://www.instagram.com/x_abdoo_19", instagramHandle: "@x_abdoo_19", image: "/members/m_abd2.webp", style: s("segmented", "#FF4500", "#2a0f06", "#FF4500") },
+  { id: "m_touna", nick: "تونة", nickEn: "Touna", real: "يحيى", realEn: "Yahya", age: 16, country: "الجزائر", countryEn: "Algeria", rank: "member", motto: "ملحد العظمة", badges: [], instagram: "https://www.instagram.com/da_mn14", instagramHandle: "@da_mn14", image: "/members/m_touna.webp", style: s("double", "#00FFFF", "#062024", "#00FFFF") },
+  { id: "m_khrya", nick: "خريّة / نيرو", nickEn: "Khrya / Neiro", real: "ريان", realEn: "Rayan", age: 18, country: "العراق / المغرب", countryEn: "Iraq / Morocco", rank: "member", motto: "رابر عظمة", badges: [], instagram: "https://www.instagram.com/oldneiro", instagramHandle: "@oldneiro", image: "/members/m_khrya.png", style: s("neon", "#32CD32", "#0a2a10", "#32CD32") },
+  { id: "m_hamdi", nick: "حمدية", nickEn: "Hamdiya", real: "تاج دين", realEn: "Tadj Eddine", age: 19, country: "الجزائر", countryEn: "Algeria", rank: "member", motto: "ملك قنشن", badges: [], instagram: "https://www.instagram.com/mezaiane.esp", instagramHandle: "@mezaiane.esp", image: "/members/m_hamdi.webp", style: s("corner", "#8A2BE2", "#150825", "#8A2BE2") },
+  { id: "m_linso", nick: "لينصو", nickEn: "Linso", real: "الياس", realEn: "Elias", age: 16, country: "فلسطين / الأردن", countryEn: "Palestine / Jordan", rank: "member", motto: "مسلم عظمة", badges: [], instagram: "https://www.instagram.com/same.linso", instagramHandle: "@same.linso", image: "/members/m_linso.webp", style: s("corner", "#1E90FF", "#06152a", "#1E90FF") },
+  { id: "m_krar", nick: "خيال", nickEn: "Khayal", real: "كرار", realEn: "Karrar", age: 17, country: "العراق (مقيم في تركيا)", countryEn: "Iraq (living in Türkiye)", rank: "member", motto: "مؤسس البوست", badges: [], instagram: "https://www.instagram.com/92lmx?evlk=MWg2aG1tcHhjcXR2aQ==", instagramHandle: "@92lmx", image: "/members/m_krar.webp", style: s("corner", "#F2FAFF", "#07172D", "#70E8FF") },
+];
+
+export const SUPER_ID = "m_abd1";
+export const OWNER_ID = "m_hassan";
+export const EMAIL_DOMAIN = "greatness-members.app";
+export const memberEmail = (id: string) => `${id}@${EMAIL_DOMAIN}`;
+export const memberById = (id?: string | null) => MEMBERS.find((m) => m.id === id) ?? null;
+export const memberByEmail = (email?: string | null) => MEMBERS.find((m) => memberEmail(m.id) === email) ?? null;
+
+export const RANKS: Record<Rank, { label: string; labelEn: string; gradient: string }> = {
+  admin: { label: "المشرف الأعلى", labelEn: "SUPER ADMIN", gradient: "linear-gradient(135deg,#B1121A,#FF0040,#8B0000)" },
+  owner: { label: "المالك", labelEn: "OWNER", gradient: "linear-gradient(135deg,#FFD700,#FFA500,#FF8C00)" },
+  member: { label: "عضو", labelEn: "MEMBER", gradient: "linear-gradient(135deg,#8A2BE2,#6A5ACD,#483D8B)" },
+};
+
+export const FRAMES: { id: Frame; ar: string; en: string }[] = [
+  { id: "neon", ar: "نيون متجمّد", en: "Frozen Neon" },
+  { id: "gold", ar: "ذهب مصقع", en: "Frosted Gold" },
+  { id: "corner", ar: "زوايا جليدية", en: "Ice Corners" },
+  { id: "double", ar: "كريستال مزدوج", en: "Crystal Double" },
+  { id: "segmented", ar: "مقاطع متجمّدة", en: "Frozen Segments" },
+];
+
+export const EMBLEMS = ["❄️", "🔥", "💎", "⭐", "🌙", "🗡️", "🎤", "🎮", "🕊️", "🐺", "🛡️", "🌌"];
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+export function mergeStyle(base: CardStyle, c?: Partial<CardStyle> | null): CardStyle {
+  if (!c) return base;
+  return {
+    cardColor: HEX.test(c.cardColor ?? "") ? c.cardColor! : base.cardColor,
+    borderColor: HEX.test(c.borderColor ?? "") ? c.borderColor! : base.borderColor,
+    nameColor: HEX.test(c.nameColor ?? "") ? c.nameColor! : base.nameColor,
+    frameStyle: FRAMES.some((f) => f.id === c.frameStyle) ? c.frameStyle! : base.frameStyle,
+    emblems: Object.values(c.emblems ?? {}).filter((e) => EMBLEMS.includes(e)).slice(0, 2),
+  };
+}

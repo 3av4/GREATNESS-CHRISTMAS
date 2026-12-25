@@ -1,0 +1,57 @@
+"use client";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { useApp } from "./AppProvider";
+
+type BIP = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+let deferred: BIP | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e as BIP; });
+}
+
+export default function InstallButton({ className = "" }: { className?: string }) {
+  const { tr, toast } = useApp();
+  const [help, setHelp] = useState<null | "ios" | "other">(null);
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => {
+    setInstalled(matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true);
+    const done = () => setInstalled(true);
+    addEventListener("appinstalled", done);
+    return () => removeEventListener("appinstalled", done);
+  }, []);
+  if (installed) return null;
+
+  const install = async () => {
+    if (deferred) {
+      await deferred.prompt();
+      if ((await deferred.userChoice).outcome === "accepted") toast(tr("تم تثبيت الموقع ❄️", "Installed ❄️"));
+      deferred = null;
+      return;
+    }
+    setHelp(/iphone|ipad|ipod/i.test(navigator.userAgent) ? "ios" : "other");
+  };
+
+  return (
+    <>
+      <button className={`lg ${className}`} onClick={install}>⬇️ {tr("تحميل الموقع", "Install Site")}</button>
+      {help && createPortal(
+        <div className="modal-back" onClick={() => setHelp(null)}>
+          <div className="glass modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <h3 className="text-xl font-black">{tr("تحميل الموقع", "Install Site")}</h3>
+            {help === "ios" ? (
+              <ol className="muted mt-3 grid gap-2 text-start">
+                <li>1. {tr("افتح الموقع في Safari.", "Open this site in Safari.")}</li>
+                <li>2. {tr("اضغط زر المشاركة ⬆️.", "Tap the Share button ⬆️.")}</li>
+                <li>3. {tr("اختر «إضافة إلى الشاشة الرئيسية».", "Choose “Add to Home Screen”.")}</li>
+              </ol>
+            ) : (
+              <p className="muted mt-3">{tr("من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».", "From the browser menu choose “Install app” or “Add to Home screen”.")}</p>
+            )}
+            <button className="lg lg-primary mt-4" onClick={() => setHelp(null)}>{tr("حسنًا", "Got it")}</button>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}

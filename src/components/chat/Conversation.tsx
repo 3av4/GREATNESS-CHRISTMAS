@@ -1,0 +1,250 @@
+/* eslint-disable @next/next/no-img-element */
+"use client";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { onDisconnect, push, ref, remove, serverTimestamp, set, update } from "firebase/database";
+import { ensureAuth, fbDb } from "@/lib/firebase";
+import { entries, useValue } from "@/lib/hooks";
+import { compressImage } from "@/lib/image";
+import { MEMBERS, memberById, type Member } from "@/lib/members";
+import { notify } from "@/lib/notify";
+import { useApp } from "@/components/AppProvider";
+
+export type Message = {
+  id: string; uid: string; memberId?: string; name: string; text?: string; image?: string; sticker?: string;
+  replyTo?: { id: string; name: string; text: string }; createdAt: number; editedAt?: number; pinned?: boolean;
+  reactions?: Record<string, Record<string, boolean>>;
+};
+export type Room = { kind: "channel"; id: string; title: string; locked?: boolean } | { kind: "dm"; pair: string; other: Member; title: string };
+
+const EMOJI = "😀 😂 🤣 😊 😍 😎 🤔 😭 😡 🥶 🤝 👏 🙏 💪 👀 🔥 ❄️ ⚡ 👑 💎 ⭐ 🌙 ❤️ 💙 💔 ✅ ❌ 🎉 🎤 🎮 ⚽ 🕊️".split(" ");
+const STICKERS = ["❄️", "👑", "⛄", "🐺", "🦅", "🐧", "🌌", "🔥", "🫡", "🗿", "💀", "🎅"];
+const QUICK = ["❄️", "❤️", "😂", "🔥", "👑", "👍"];
+export const handleOf = (m: Member) => m.nick.split(" / ")[0];
+const HANDLES = new RegExp(`(@(?:${MEMBERS.map(handleOf).join("|")}))`, "g");
+
+function RichText({ text }: { text: string }) {
+  return <>{text.split(HANDLES).map((p, i) => (i % 2 ? <span key={i} className="mention">{p}</span> : <Fragment key={i}>{p}</Fragment>))}</>;
+}
+
+export default function Conversation({ room, onBack }: { room: Room; onBack: () => void }) {
+  const { tr, lang, member, user, displayName, mode, isStaff, isOwnerRole, toast, promptSignIn, reportDbError } = useApp();
+  const base = room.kind === "dm" ? `dms/${room.pair}` : null;
+  const msgPath = base ? `${base}/messages` : `messages/${(room as { id: string }).id}`;
+  const typingPath = base ? `${base}/typing` : `typing/${(room as { id: string }).id}`;
+  const readsPath = base ? `${base}/reads` : `channelReads/${(room as { id: string }).id}`;
+  const ready = room.kind === "channel" || !!member;
+
+  const { data, error } = useValue<Record<string, Omit<Message, "id">>>(ready ? msgPath : null, 150);
+  const { data: typing } = useValue<Record<string, { name: string; at: number }>>(ready ? typingPath : null);
+  const { data: reads } = useValue<Record<string, number | { name: string; at: number }>>(ready ? readsPath : null);
+  const { data: mutes } = useValue<Record<string, unknown>>(user ? "mutes" : null);
+  const messages = useMemo(() => (entries<Omit<Message, "id">>(data) as Message[]).sort((a, b) => a.createdAt - b.createdAt), [data]);
+
+  const [text, setText] = useState("");
+  const [reply, setReply] = useState<Message | null>(null);
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [panel, setPanel] = useState<null | "emoji" | "sticker">(null);
+  const [search, setSearch] = useState<string | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  const lastTyping = useRef(0);
+  const uid = user?.uid;
+  const muted = !!uid && !!mutes?.[uid];
+  const locked = room.kind === "channel" && room.locked && !isStaff;
+
+  useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 2000); return () => clearInterval(t); }, []);
+
+  const count = messages.length;
+  const lastId = messages[count - 1]?.id;
+  useEffect(() => {
+    const el = list.current;
+    if (el && (el.scrollHeight - el.scrollTop - el.clientHeight < 400 || messages[count - 1]?.uid === uid)) el.scrollTop = el.scrollHeight;
+    // mark as read
+    if (!lastId || document.hidden) return;
+    if (base && member) set(ref(fbDb(), `${base}/reads/${member.id}`), serverTimestamp()).catch(() => {});
+    else if (!base && uid) set(ref(fbDb(), `${readsPath}/${uid}`), { name: displayName, at: serverTimestamp() }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastId, uid]);
+
+  const typingNames = Object.entries(typing ?? {}).filter(([k, v]) => k !== uid && now - v.at < 6000).map(([, v]) => v.name);
+
+  const onType = (v: string) => {
+    setText(v);
+    if (uid && !editing && Date.now() - lastTyping.current > 2500) {
+      lastTyping.current = Date.now();
+      const r = ref(fbDb(), `${typingPath}/${uid}`);
+      onDisconnect(r).remove().catch(() => {});
+      set(r, { name: displayName, at: serverTimestamp() }).catch(() => {});
+    }
+  };
+
+  const fail = (e: unknown) => {
+    reportDbError(e);
+    const code = (e as { code?: string }).code ?? "";
+    toast(code.includes("admin-restricted") || code.includes("operation-not-allowed")
+      ? tr("دخول الزوار غير مفعّل في Firebase (Anonymous).", "Guest (Anonymous) sign-in is not enabled in Firebase.")
+      : tr("تعذّر تنفيذ العملية. تحقق من الصلاحيات والاتصال.", "Action failed. Check permissions and connection."));
+  };
+
+  const send = async (extra: Partial<Message> = {}) => {
+    const body = text.trim();
+    if (!body && !extra.image && !extra.sticker) return;
+    if (mode === "offline") return toast(tr("وضع القراءة فقط.", "Read-only mode."));
+    setBusy(true);
+    try {
+      const u = await ensureAuth();
+      if (editing) {
+        await update(ref(fbDb(), `${msgPath}/${editing.id}`), { text: body.slice(0, 2000), editedAt: serverTimestamp() });
+        setEditing(null); setText("");
+      } else {
+        const msg = {
+          uid: u.uid, memberId: member?.id ?? null, name: displayName,
+          text: extra.sticker || extra.image ? null : body.slice(0, 2000),
+          replyTo: reply ? { id: reply.id, name: reply.name, text: (reply.text ?? reply.sticker ?? "🖼️").slice(0, 90) } : null,
+          createdAt: serverTimestamp(), ...extra,
+        };
+        const target = push(ref(fbDb(), msgPath));
+        if (!extra.image && !extra.sticker) setText("");
+        setReply(null); setPanel(null);
+        await set(target, msg);
+        remove(ref(fbDb(), `${typingPath}/${u.uid}`)).catch(() => {});
+        lastTyping.current = 0;
+        if (member) {
+          const preview = extra.sticker ?? (extra.image ? "🖼️" : body);
+          if (room.kind === "dm") notify([room.other.id], "dm", `💬 ${member.nick}`, preview, `/chat?dm=${member.id}`);
+          else {
+            const url = `/chat?c=${room.id}`;
+            const mentioned = MEMBERS.filter((m) => m.id !== member.id && body.includes("@" + handleOf(m))).map((m) => m.id);
+            if (mentioned.length) notify(mentioned, "mention", `@ ${member.nick}`, preview, url);
+            if (reply?.memberId && reply.memberId !== member.id && !mentioned.includes(reply.memberId)) notify([reply.memberId], "reply", `↩️ ${member.nick}`, preview, url);
+          }
+        }
+      }
+    } catch (e) { if (body && !editing) setText(body); fail(e); }
+    setBusy(false);
+  };
+
+  const react = async (m: Message, emoji: string) => {
+    if (mode === "offline") return;
+    try {
+      const u = await ensureAuth();
+      const r = ref(fbDb(), `${msgPath}/${m.id}/reactions/${emoji}/${u.uid}`);
+      if (m.reactions?.[emoji]?.[u.uid]) await remove(r);
+      else {
+        await set(r, true);
+        if (member && m.memberId && m.memberId !== member.id) {
+          notify([m.memberId], "reaction", `${emoji} ${member.nick}`, m.text ?? "", room.kind === "dm" ? `/chat?dm=${member.id}` : `/chat?c=${room.id}`);
+        }
+      }
+    } catch (e) { fail(e); }
+    setActive(null);
+  };
+
+  const canModerate = (m: Message) => room.kind === "channel" && isStaff && !(isOwnerRole && m.memberId === "m_abd1");
+  const pinned = messages.filter((m) => m.pinned);
+  const shown = search ? messages.filter((m) => (m.text ?? "").toLowerCase().includes(search.toLowerCase()) || m.name.includes(search)) : messages;
+  const mentionQuery = /(?:^|\s)@([^\s@]*)$/.exec(text)?.[1];
+  const suggestions = mentionQuery !== undefined && room.kind === "channel" ? MEMBERS.filter((m) => handleOf(m).startsWith(mentionQuery) || m.nickEn.toLowerCase().startsWith(mentionQuery.toLowerCase())) : [];
+  const myLast = [...messages].reverse().find((m) => m.uid === uid);
+  const readLabel = () => {
+    if (!myLast) return "";
+    if (room.kind === "dm") return Number(reads?.[room.other.id] ?? 0) >= myLast.createdAt ? tr("✓✓ مقروء", "✓✓ Read") : tr("✓ أُرسلت", "✓ Sent");
+    const seen = Object.entries(reads ?? {}).filter(([k, v]) => k !== uid && typeof v === "object" && v.at >= myLast.createdAt).length;
+    return seen ? `✓✓ ${tr("شاهدها", "Seen by")} ${seen}` : tr("✓ أُرسلت", "✓ Sent");
+  };
+  const fmt = (t: number) => new Date(t).toLocaleTimeString(lang === "ar" ? "ar" : "en", { hour: "2-digit", minute: "2-digit" });
+
+  return (
+    <div className="glass chat-main">
+      <header className="flex items-center gap-2 border-b border-[var(--line)] p-2">
+        <button className="lg lg-sm lg-round min-[900px]:!hidden" onClick={onBack} aria-label={tr("رجوع", "Back")}>☰</button>
+        <b className="flex-1 truncate">{room.title} {room.kind === "dm" ? "🔒" : ""}</b>
+        {search !== null && <input autoFocus className="field !min-h-8 !w-40 !py-1 text-sm" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("بحث…", "Search…")} />}
+        <button className="lg lg-sm lg-round" onClick={() => setSearch(search === null ? "" : null)} aria-label={tr("بحث", "Search")}>🔍</button>
+      </header>
+      {pinned.length > 0 && search === null && (
+        <button className="truncate border-b border-[var(--line)] px-3 py-1 text-start text-xs" onClick={() => document.getElementById(`m-${pinned[pinned.length - 1].id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+          📌 ({pinned.length}) {pinned[pinned.length - 1].name}: {pinned[pinned.length - 1].text ?? "🖼️"}
+        </button>
+      )}
+      <div className="messages" ref={list}>
+        {error && <p className="error m-auto">{tr("لا يمكن قراءة هذه المحادثة حاليًا.", "This conversation can't be read right now.")}</p>}
+        {!error && data === undefined && <p className="muted m-auto">{tr("جارٍ التحميل…", "Loading…")}</p>}
+        {!error && data === null && <p className="muted m-auto">{tr("لا رسائل بعد. ابدأ الحديث ❄️", "No messages yet. Start the conversation ❄️")}</p>}
+        {shown.map((m) => {
+          const mine = m.uid === uid;
+          const author = memberById(m.memberId);
+          return (
+            <div key={m.id} id={`m-${m.id}`} className={`msg ${mine ? "mine" : ""} ${member && m.text?.includes("@" + handleOf(member)) ? "mentioned" : ""}`} onClick={() => setActive(active === m.id ? null : m.id)}>
+              <div className="flex items-baseline gap-2 text-xs">
+                <b style={{ color: author?.style.nameColor }}>{author ? (lang === "ar" ? author.nick : author.nickEn) : m.name}</b>
+                {!author && <span className="muted">({tr("زائر", "guest")})</span>}
+                <span className="muted">{fmt(m.createdAt)}{m.editedAt ? ` · ${tr("مُعدّلة", "edited")}` : ""}{m.pinned ? " 📌" : ""}</span>
+              </div>
+              {m.replyTo && <div className="muted mb-1 border-s-2 border-[var(--cyan)] ps-2 text-xs">{m.replyTo.name}: {m.replyTo.text}</div>}
+              {m.text && <div className="whitespace-pre-wrap" dir="auto"><RichText text={m.text} /></div>}
+              {m.sticker && <div className="sticker">{m.sticker}</div>}
+              {m.image?.startsWith("data:image/") && <img className="shared" src={m.image} alt={tr("صورة مشاركة", "Shared image")} />}
+              {m.reactions && (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {Object.entries(m.reactions).map(([e, who]) => (
+                    <button key={e} className={`reaction ${uid && who[uid] ? "me" : ""}`} onClick={(ev) => { ev.stopPropagation(); react(m, e); }}>{e} {Object.keys(who).length}</button>
+                  ))}
+                </div>
+              )}
+              {active === m.id && mode !== "offline" && (
+                <div className="mt-2 flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
+                  {QUICK.map((e) => <button key={e} className="lg lg-sm lg-round" onClick={() => react(m, e)}>{e}</button>)}
+                  <button className="lg lg-sm" onClick={() => { setReply(m); setEditing(null); setActive(null); }}>↩️ {tr("رد", "Reply")}</button>
+                  {mine && m.text && <button className="lg lg-sm" onClick={() => { setEditing(m); setReply(null); setText(m.text!); setActive(null); }}>✏️ {tr("تعديل", "Edit")}</button>}
+                  {(mine || canModerate(m)) && <button className="lg lg-sm lg-danger" onClick={() => { if (confirm(tr("حذف الرسالة؟", "Delete message?"))) remove(ref(fbDb(), `${msgPath}/${m.id}`)).catch(fail); }}>🗑️ {tr("حذف", "Delete")}</button>}
+                  {canModerate(m) && <button className="lg lg-sm" onClick={() => update(ref(fbDb(), `${msgPath}/${m.id}`), { pinned: !m.pinned || null }).catch(fail)}>📌 {m.pinned ? tr("إلغاء التثبيت", "Unpin") : tr("تثبيت", "Pin")}</button>}
+                  {canModerate(m) && !mine && <button className="lg lg-sm" onClick={() => set(ref(fbDb(), `mutes/${m.uid}`), mutes?.[m.uid] ? null : { name: m.name, at: serverTimestamp() }).then(() => toast(tr("تم", "Done"))).catch(fail)}>🔇 {mutes?.[m.uid] ? tr("إلغاء الكتم", "Unmute") : tr("كتم", "Mute")}</button>}
+                </div>
+              )}
+              {m.id === myLast?.id && <div className="muted mt-1 text-[.65rem]">{readLabel()}</div>}
+            </div>
+          );
+        })}
+      </div>
+      <div className="muted h-5 px-3 text-xs">{typingNames.length > 0 && `${typingNames.slice(0, 3).join("، ")} ${tr("يكتب…", "is typing…")}`}</div>
+      {muted || locked || mode === "offline" ? (
+        <div className="composer muted text-center">{muted ? tr("🔇 أنت مكتوم من المشرفين.", "🔇 You have been muted by moderators.") : mode === "offline" ? tr("وضع القراءة فقط.", "Read-only mode.") : tr("🔒 القناة مقفلة.", "🔒 This channel is locked.")}</div>
+      ) : (
+        <div className="composer">
+          {(reply || editing) && (
+            <div className="mb-1 flex items-center gap-2 text-xs">
+              <span className="flex-1 truncate">{editing ? `✏️ ${tr("تعديل الرسالة", "Editing message")}` : `↩️ ${reply!.name}: ${reply!.text ?? "🖼️"}`}</span>
+              <button className="lg lg-sm lg-round" onClick={() => { setReply(null); if (editing) setText(""); setEditing(null); }}>✕</button>
+            </div>
+          )}
+          {suggestions.length > 0 && (
+            <div className="lg-group mb-1">
+              {suggestions.map((m) => <button key={m.id} className="lg lg-sm" onClick={() => setText(text.replace(/@[^\s@]*$/, `@${handleOf(m)} `))}>@{handleOf(m)}</button>)}
+            </div>
+          )}
+          {panel === "emoji" && <div className="picker">{EMOJI.map((e) => <button key={e} onClick={() => setText(text + e)}>{e}</button>)}</div>}
+          {panel === "sticker" && <div className="picker !text-4xl">{STICKERS.map((s) => <button key={s} onClick={() => send({ sticker: s })}>{s}</button>)}</div>}
+          <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); send(); }}>
+            <button type="button" className="lg lg-round" onClick={() => setPanel(panel === "emoji" ? null : "emoji")} aria-label="Emoji">😊</button>
+            <button type="button" className="lg lg-round" onClick={() => setPanel(panel === "sticker" ? null : "sticker")} aria-label={tr("ملصقات", "Stickers")}>🧊</button>
+            <label className="lg lg-round" aria-label={tr("صورة", "Image")}>
+              🖼️
+              <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                if (!member) return promptSignIn(tr("إرسال الصور متاح للأعضاء.", "Sending images is for members."));
+                try { await send({ image: await compressImage(file) }); } catch { toast(tr("تعذّر تجهيز الصورة.", "Could not process the image.")); }
+              }} />
+            </label>
+            <input className="field min-w-0" value={text} maxLength={2000} dir="auto" onChange={(e) => onType(e.target.value)} placeholder={tr("اكتب رسالة…", "Write a message…")} />
+            <button className="lg lg-primary lg-round" disabled={busy || !text.trim()} aria-label={tr("إرسال", "Send")}>➤</button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

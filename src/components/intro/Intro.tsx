@@ -1,0 +1,122 @@
+/* eslint-disable @next/next/no-img-element */
+"use client";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import type { World } from "../world/scene";
+import { Snow, type EngineState } from "../world/WinterWorld";
+import Logo from "../Logo";
+import { useApp } from "../AppProvider";
+import { createArcticAudio, type ArcticAudio } from "./audio";
+
+const DURATION = 25;
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+const ramp = (a: number, b: number, t: number) => { const x = clamp((t - a) / (b - a)); return x * x * (3 - 2 * x); };
+
+export default function Intro({ engine, worldRef, onDone }: { engine: EngineState; worldRef: MutableRefObject<World | null>; onDone: () => void }) {
+  const { tr, prefs, setPrefs } = useApp();
+  const [t, setT] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
+  const [fast, setFast] = useState(false);
+  const [soundBlocked, setSoundBlocked] = useState(false);
+  const audio = useRef<ArcticAudio | null>(null);
+  const live = useRef({ engine, fast, motion: prefs.motion, done: onDone });
+  live.current = { engine, fast, motion: prefs.motion, done: onDone };
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("gr_prefs") ?? "{}");
+      audio.current = createArcticAudio(saved.sound === false);
+    } catch { /* audio is optional */ }
+    return () => audio.current?.stop();
+  }, []);
+
+  useEffect(() => { audio.current?.setMuted(!prefs.sound); }, [prefs.sound]);
+
+  useEffect(() => {
+    let raf = 0, clock = 0, wall = 0, speed = 1, last = performance.now(), started = false;
+    const mounted = last;
+    const cues: [number, "star" | "flash" | "names" | "reveal"][] = [[5.2, "star"], [13, "flash"], [16.6, "names"], [19.6, "reveal"]];
+    const tick = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      const s = live.current;
+      // wait briefly for the 3D engine, but never hold the site hostage
+      if (!started && (s.engine !== "loading" || now - mounted > 4500)) {
+        started = true;
+        if (!s.motion) clock = 18.5; // reduced motion: show the finished identity only
+      }
+      if (started) {
+        wall += dt;
+        speed += ((s.fast ? 7 : 1) - speed) * Math.min(1, dt * 2.2); // smooth fast-forward
+        const before = clock;
+        clock += dt * speed;
+        for (const [at, name] of cues) if (before < at && clock >= at) audio.current?.cue(name);
+        worldRef.current?.setIntroTime(clock);
+        setT(clock);
+        setElapsed(wall);
+        setSoundBlocked(!!audio.current?.blocked());
+        if (clock >= DURATION || wall > 40) return s.done();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [worldRef]);
+
+  const flash = Math.max(0, 1 - Math.abs(t - 13.1) / (t < 13.1 ? 0.45 : 1.1));
+  const assemble = ramp(13.1, 14.2, t);
+  const reveal = ramp(19.3, 20.6, t);
+  const out = ramp(23.6, DURATION, t);
+  const word = ramp(15, 16.6, t);
+  const names = ramp(16.6, 18.8, t);
+  const cssStar = engine === "css" || engine === "loading";
+
+  return (
+    <div className="intro" style={{ opacity: 1 - out }} role="dialog" aria-label="THE GREATNESS AWAKENING">
+      {cssStar && t < 13.3 && (
+        <div className="intro-center" style={{ opacity: ramp(5, 6.5, t) }}>
+          <div className="star3d" style={{ transform: `translateZ(${(ramp(5, 12, t) - 1) * 900}px) rotateY(${(1 - ramp(5, 12, t)) * -140}deg)` }}>
+            {[8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => <img key={i} src="/brand/star.webp" alt="" style={{ transform: `translateZ(${-i * 4}px)`, filter: i ? `brightness(${0.25 + (8 - i) * 0.05})` : undefined }} />)}
+          </div>
+        </div>
+      )}
+      {t > 13 && (
+        <div className="intro-center intro-assemble" style={{ transform: `translateY(${reveal * -11}vh) scale(${1 - reveal * 0.22 + out * 0.08})` }}>
+          <Logo
+            className="intro-logo"
+            sheen
+            layers={{
+              bg: { opacity: ramp(13.6, 15.4, t) },
+              star: { opacity: assemble, transform: `scale(${1.18 - assemble * 0.18}) rotate(${(1 - assemble) * -18}deg)` },
+              word: { opacity: word, transform: `scale(${1.35 - word * 0.35})`, filter: `blur(${(1 - word) * 10}px)` },
+              names: { opacity: names, clipPath: `circle(${names * 75}% at 50% 50%)` },
+            }}
+          />
+        </div>
+      )}
+      {t > 13.5 && <Snow count={24} />}
+      <div className="intro-text" style={{ opacity: reveal }}>
+        <p className="intro-motto" dir="rtl" style={{ transform: `translateY(${(1 - reveal) * 24}px)` }}>أشخاص اختاروا أن يكونوا عظماء</p>
+        <p className="intro-edition chrome-text" dir="ltr" style={{ opacity: ramp(21, 22.2, t), letterSpacing: `${0.34 - ramp(21, 23, t) * 0.16}em` }}>GREATNESS — WINTER EDITION</p>
+      </div>
+      <div className="intro-flash" style={{ opacity: flash * (prefs.motion ? 0.95 : 0) }} />
+      <div className="intro-controls">
+        <button
+          className="lg lg-round"
+          onClick={() => { audio.current?.unlock(); setPrefs({ sound: soundBlocked ? true : !prefs.sound }); }}
+          aria-label={prefs.sound ? tr("كتم الصوت", "Mute") : tr("تشغيل الصوت", "Unmute")}
+          title={soundBlocked ? tr("المس لتشغيل الصوت", "Tap for sound") : undefined}
+        >
+          {prefs.sound && !soundBlocked ? "🔊" : "🔇"}
+        </button>
+        {soundBlocked && prefs.sound && <span className="muted text-xs">{tr("المس لتشغيل الصوت", "Tap for sound")}</span>}
+        <span className="flex-1" />
+        {elapsed >= 10 && (
+          <button className="lg fade-in" onClick={() => setFast(true)} disabled={fast}>
+            {tr("تخطّي", "Skip")} ⏩
+          </button>
+        )}
+      </div>
+      <div className="intro-progress" style={{ width: `${(t / DURATION) * 100}%` }} />
+    </div>
+  );
+}

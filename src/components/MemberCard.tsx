@@ -1,0 +1,105 @@
+/* eslint-disable @next/next/no-img-element */
+"use client";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
+import { RANKS, type CardStyle, type Member } from "@/lib/members";
+import { useApp } from "./AppProvider";
+import { Snow } from "./world/WinterWorld";
+
+export function Portrait({ member, transition }: { member: Member; transition?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  const { tr } = useApp();
+  useEffect(() => {
+    // the image may have failed before hydration attached onError
+    if (ref.current?.complete && !ref.current.naturalWidth) setFailed(true);
+  }, []);
+  const style: CSSProperties = transition ? { viewTransitionName: "portrait" } : {};
+  if (failed) {
+    return (
+      <div className="portrait-ph" style={style} data-portrait>
+        <img src="/brand/star.webp" alt="" />
+        <span>{tr("الصورة غير متاحة", "Portrait unavailable")}</span>
+      </div>
+    );
+  }
+  return <img ref={ref} className="portrait" src={member.image} alt={member.nick} onError={() => setFailed(true)} style={style} data-portrait />;
+}
+
+export function CardFace({ member, style, transition }: { member: Member; style: CardStyle; transition?: boolean }) {
+  const { lang, tr } = useApp();
+  const rank = RANKS[member.rank];
+  return (
+    <>
+      <div className="mcard-inner">
+        <Snow count={9} />
+        <div className="mcard-portrait"><Portrait member={member} transition={transition} /></div>
+        <span className="sweep" />
+        <span className="frost a" />
+        <span className="frost b" />
+        <div className="absolute inset-x-4 top-4 flex justify-between text-xl" dir="ltr">
+          <span>{member.badges.join(" ")}</span>
+          <span>{style.emblems.join(" ")}</span>
+        </div>
+        <div className="mcard-info">
+          <div className="mcard-name" style={{ color: style.nameColor }}>{lang === "ar" ? member.nick : member.nickEn}</div>
+          <div className="text-xs opacity-75">{lang === "ar" ? member.real : member.realEn} · {member.age} {tr("سنة", "yrs")}</div>
+          <div className="mt-1 flex flex-wrap justify-center gap-1">
+            <span className="rank" style={{ background: rank.gradient }}>{rank.labelEn}</span>
+            {member.isOwner && <span className="rank" style={{ background: RANKS.owner.gradient }}>OWNER</span>}
+          </div>
+          <div className="mt-1 text-sm" dir="rtl">«{member.motto}»</div>
+        </div>
+      </div>
+      <span className={`frame frame-${style.frameStyle}`} />
+    </>
+  );
+}
+
+export const cardVars = (s: CardStyle) => ({ "--bc": s.borderColor, "--cc": s.cardColor }) as CSSProperties;
+
+export default function MemberCard({ member }: { member: Member }) {
+  const { styleOf, prefs } = useApp();
+  const router = useRouter();
+  const style = styleOf(member);
+
+  const tilt = (e: PointerEvent<HTMLAnchorElement>) => {
+    if (e.pointerType === "touch" || !prefs.motion) return;
+    const el = e.currentTarget, r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--rx", `${(0.5 - y) * 10}deg`);
+    el.style.setProperty("--ry", `${(x - 0.5) * 12}deg`);
+    el.style.setProperty("--mx", `${x * 100}%`);
+    el.style.setProperty("--my", `${y * 100}%`);
+  };
+  const reset = (e: PointerEvent<HTMLAnchorElement>) => {
+    e.currentTarget.style.setProperty("--rx", "0deg");
+    e.currentTarget.style.setProperty("--ry", "0deg");
+  };
+
+  // shared-element transition from the card portrait into the profile
+  const open = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    const href = `/members/${member.id}`;
+    const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
+    if (!doc.startViewTransition || !prefs.motion) return router.push(href);
+    const portrait = e.currentTarget.querySelector<HTMLElement>("[data-portrait]");
+    if (portrait) portrait.style.viewTransitionName = "portrait";
+    doc.startViewTransition(() => new Promise<void>((resolve) => {
+      const started = Date.now();
+      const wait = () => {
+        if (document.querySelector("[data-profile]") || Date.now() - started > 1500) resolve();
+        else setTimeout(wait, 16);
+      };
+      router.push(href);
+      wait();
+    }));
+  };
+
+  return (
+    <a href={`/members/${member.id}`} className="mcard" style={cardVars(style)} onClick={open} onPointerMove={tilt} onPointerLeave={reset}>
+      <CardFace member={member} style={style} />
+    </a>
+  );
+}

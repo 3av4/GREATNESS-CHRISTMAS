@@ -1,0 +1,216 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "memberUids": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "auth.token.email === newData.val() + '@greatness-members.app'"
+      }
+    },
+    "memberCustom": {
+      ".read": true,
+      "$mid": {
+        ".write": "(auth != null && auth.token.email === $mid + '@greatness-members.app') || (auth != null && auth.token.email === 'm_abd1@greatness-members.app') || ((auth != null && auth.token.email === 'm_hassan@greatness-members.app') && $mid !== 'm_abd1' && !newData.exists())",
+        "cardColor": {
+          ".validate": "newData.val().matches(/^#[0-9a-fA-F]{6}$/)"
+        },
+        "borderColor": {
+          ".validate": "newData.val().matches(/^#[0-9a-fA-F]{6}$/)"
+        },
+        "nameColor": {
+          ".validate": "newData.val().matches(/^#[0-9a-fA-F]{6}$/)"
+        },
+        "frameStyle": {
+          ".validate": "newData.val().matches(/^(neon|gold|segmented|double|corner)$/)"
+        },
+        "emblems": {
+          "0": {
+            ".validate": "newData.isString()"
+          },
+          "1": {
+            ".validate": "newData.isString()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "presence": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        "memberId": {
+          ".validate": "auth.token.email === newData.val() + '@greatness-members.app'"
+        }
+      }
+    },
+    "mutes": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "(auth != null && auth.token.email === 'm_abd1@greatness-members.app') || ((auth != null && auth.token.email === 'm_hassan@greatness-members.app') && root.child('memberUids').child($uid).val() !== 'm_abd1')"
+      }
+    },
+    "channels": {
+      ".read": true,
+      "$c": {
+        ".write": "((auth != null && auth.token.email === 'm_abd1@greatness-members.app') || (auth != null && auth.token.email === 'm_hassan@greatness-members.app'))"
+      }
+    },
+    "messages": {
+      "$c": {
+        ".read": true,
+        "$m": {
+          ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid && !root.child('mutes').child(auth.uid).exists() && root.child('channels').child($c).child('locked').val() !== true) || (data.child('uid').val() === auth.uid && (!newData.exists() || !root.child('mutes').child(auth.uid).exists())) || (auth != null && auth.token.email === 'm_abd1@greatness-members.app') || ((auth != null && auth.token.email === 'm_hassan@greatness-members.app') && data.child('memberId').val() !== 'm_abd1'))",
+          ".validate": "newData.hasChildren(['uid','name','createdAt'])",
+          "uid": {
+            ".validate": "newData.val() === data.val() || (!data.exists() && newData.val() === auth.uid)"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 2000"
+          },
+          "image": {
+            ".validate": "newData.isString() && newData.val().length <= 400000 && newData.val().beginsWith('data:image/')"
+          },
+          "memberId": {
+            ".validate": "newData.val() === data.val() || (auth.token.email === newData.val() + '@greatness-members.app')"
+          },
+          "pinned": {
+            ".validate": "((auth != null && auth.token.email === 'm_abd1@greatness-members.app') || (auth != null && auth.token.email === 'm_hassan@greatness-members.app'))"
+          },
+          "reactions": {
+            "$e": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && !root.child('mutes').child(auth.uid).exists() && root.child('messages').child($c).child($m).exists()",
+                ".validate": "newData.val() === true"
+              }
+            }
+          }
+        }
+      }
+    },
+    "typing": {
+      ".read": true,
+      "$c": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "channelReads": {
+      ".read": true,
+      "$c": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "dms": {
+      "$pair": {
+        ".read": "((auth != null && (auth.token.email === 'm_abd1@greatness-members.app' || auth.token.email === 'm_hassan@greatness-members.app' || auth.token.email === 'm_abd2@greatness-members.app' || auth.token.email === 'm_touna@greatness-members.app' || auth.token.email === 'm_khrya@greatness-members.app' || auth.token.email === 'm_hamdi@greatness-members.app' || auth.token.email === 'm_linso@greatness-members.app' || auth.token.email === 'm_krar@greatness-members.app')) && root.child('memberUids').child(auth.uid).exists() && ($pair.beginsWith(root.child('memberUids').child(auth.uid).val() + '__') || $pair.endsWith('__' + root.child('memberUids').child(auth.uid).val())))",
+        "messages": {
+          "$m": {
+            ".write": "((auth != null && (auth.token.email === 'm_abd1@greatness-members.app' || auth.token.email === 'm_hassan@greatness-members.app' || auth.token.email === 'm_abd2@greatness-members.app' || auth.token.email === 'm_touna@greatness-members.app' || auth.token.email === 'm_khrya@greatness-members.app' || auth.token.email === 'm_hamdi@greatness-members.app' || auth.token.email === 'm_linso@greatness-members.app' || auth.token.email === 'm_krar@greatness-members.app')) && root.child('memberUids').child(auth.uid).exists() && ($pair.beginsWith(root.child('memberUids').child(auth.uid).val() + '__') || $pair.endsWith('__' + root.child('memberUids').child(auth.uid).val()))) && ((!data.exists() && newData.child('uid').val() === auth.uid) || data.child('uid').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['uid','name','createdAt'])",
+            "uid": {
+              ".validate": "newData.val() === data.val() || (!data.exists() && newData.val() === auth.uid)"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "text": {
+              ".validate": "newData.isString() && newData.val().length <= 2000"
+            },
+            "image": {
+              ".validate": "newData.isString() && newData.val().length <= 400000 && newData.val().beginsWith('data:image/')"
+            },
+            "memberId": {
+              ".validate": "newData.val() === data.val() || (auth.token.email === newData.val() + '@greatness-members.app')"
+            },
+            "reactions": {
+              "$e": {
+                "$uid": {
+                  ".write": "((auth != null && (auth.token.email === 'm_abd1@greatness-members.app' || auth.token.email === 'm_hassan@greatness-members.app' || auth.token.email === 'm_abd2@greatness-members.app' || auth.token.email === 'm_touna@greatness-members.app' || auth.token.email === 'm_khrya@greatness-members.app' || auth.token.email === 'm_hamdi@greatness-members.app' || auth.token.email === 'm_linso@greatness-members.app' || auth.token.email === 'm_krar@greatness-members.app')) && root.child('memberUids').child(auth.uid).exists() && ($pair.beginsWith(root.child('memberUids').child(auth.uid).val() + '__') || $pair.endsWith('__' + root.child('memberUids').child(auth.uid).val()))) && auth.uid === $uid"
+                }
+              }
+            }
+          }
+        },
+        "typing": {
+          "$uid": {
+            ".write": "((auth != null && (auth.token.email === 'm_abd1@greatness-members.app' || auth.token.email === 'm_hassan@greatness-members.app' || auth.token.email === 'm_abd2@greatness-members.app' || auth.token.email === 'm_touna@greatness-members.app' || auth.token.email === 'm_khrya@greatness-members.app' || auth.token.email === 'm_hamdi@greatness-members.app' || auth.token.email === 'm_linso@greatness-members.app' || auth.token.email === 'm_krar@greatness-members.app')) && root.child('memberUids').child(auth.uid).exists() && ($pair.beginsWith(root.child('memberUids').child(auth.uid).val() + '__') || $pair.endsWith('__' + root.child('memberUids').child(auth.uid).val()))) && auth.uid === $uid"
+          }
+        },
+        "reads": {
+          "$mid": {
+            ".write": "((auth != null && (auth.token.email === 'm_abd1@greatness-members.app' || auth.token.email === 'm_hassan@greatness-members.app' || auth.token.email === 'm_abd2@greatness-members.app' || auth.token.email === 'm_touna@greatness-members.app' || auth.token.email === 'm_khrya@greatness-members.app' || auth.token.email === 'm_hamdi@greatness-members.app' || auth.token.email === 'm_linso@greatness-members.app' || auth.token.email === 'm_krar@greatness-members.app')) && root.child('memberUids').child(auth.uid).exists() && ($pair.beginsWith(root.child('memberUids').child(auth.uid).val() + '__') || $pair.endsWith('__' + root.child('memberUids').child(auth.uid).val()))) && auth.token.email === $mid + '@greatness-members.app'"
+          }
+        }
+      }
+    },
+    "news": {
+      ".read": true,
+      "$id": {
+        ".write": "(auth != null && auth.token.email === 'm_abd1@greatness-members.app')"
+      }
+    },
+    "events": {
+      ".read": true,
+      "$id": {
+        ".write": "(auth != null && auth.token.email === 'm_abd1@greatness-members.app')"
+      }
+    },
+    "groupContent": {
+      ".read": true,
+      ".write": "(auth != null && auth.token.email === 'm_abd1@greatness-members.app')"
+    },
+    "comments": {
+      ".read": true,
+      "$n": {
+        ".write": "(auth != null && auth.token.email === 'm_abd1@greatness-members.app') && !newData.exists()",
+        "$id": {
+          ".write": "((auth != null && (auth.token.email === 'm_abd1@greatness-members.app' || auth.token.email === 'm_hassan@greatness-members.app' || auth.token.email === 'm_abd2@greatness-members.app' || auth.token.email === 'm_touna@greatness-members.app' || auth.token.email === 'm_khrya@greatness-members.app' || auth.token.email === 'm_hamdi@greatness-members.app' || auth.token.email === 'm_linso@greatness-members.app' || auth.token.email === 'm_krar@greatness-members.app')) && !data.exists() && newData.child('uid').val() === auth.uid && !root.child('mutes').child(auth.uid).exists()) || (auth != null && data.child('uid').val() === auth.uid) || (auth != null && auth.token.email === 'm_abd1@greatness-members.app')",
+          ".validate": "newData.hasChildren(['uid','name','createdAt'])",
+          "uid": {
+            ".validate": "newData.val() === data.val() || (!data.exists() && newData.val() === auth.uid)"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 2000"
+          },
+          "image": {
+            ".validate": "newData.isString() && newData.val().length <= 400000 && newData.val().beginsWith('data:image/')"
+          },
+          "memberId": {
+            ".validate": "newData.val() === data.val() || (auth.token.email === newData.val() + '@greatness-members.app')"
+          }
+        }
+      }
+    },
+    "announcements": {
+      ".read": true,
+      "$id": {
+        ".write": "(auth != null && auth.token.email === 'm_abd1@greatness-members.app')"
+      }
+    },
+    "notifications": {
+      "$mid": {
+        ".read": "auth != null && auth.token.email === $mid + '@greatness-members.app'",
+        "$id": {
+          ".write": "(auth != null && auth.token.email === 'm_abd1@greatness-members.app') || (auth != null && auth.token.email === $mid + '@greatness-members.app' && !newData.exists())",
+          ".validate": "newData.hasChildren(['title','createdAt'])"
+        }
+      }
+    }
+  }
+}
