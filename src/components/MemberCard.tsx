@@ -17,9 +17,10 @@ export function Portrait({ member, transition }: { member: Member; transition?: 
   const style: CSSProperties = transition ? { viewTransitionName: "portrait" } : {};
   if (failed) {
     return (
-      <div className="portrait-ph" style={style} data-portrait>
-        <img src="/brand/star.webp" alt="" />
-        <span>{tr("الصورة غير متاحة", "Portrait unavailable")}</span>
+      <div className="portrait-ph" style={style} data-portrait role="img" aria-label={member.nick}>
+        <img src="/brand/star.webp" alt="" aria-hidden="true" />
+        <b aria-hidden="true">{member.nick.trim().slice(0, 1)}</b>
+        <span className="sr-only">{tr("الصورة غير متاحة", "Portrait unavailable")}</span>
       </div>
     );
   }

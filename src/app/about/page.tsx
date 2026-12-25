@@ -24,8 +24,7 @@ export default function AboutPage() {
       </div>
       <section className="glass panel mt-6">
         <h2 className="text-xl font-black">{tr("الأسماء الثمانية", "The eight names")}</h2>
-        <img src="/brand/names.webp" alt={tr("أسماء الأعضاء الثمانية", "The eight member names")} className="mx-auto w-full max-w-md" style={{ filter: "drop-shadow(0 0 10px rgba(0,168,255,.7))" }} />
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="flex flex-wrap justify-center gap-2 py-3">
           {MEMBERS.map((m) => <Link key={m.id} href={`/members/${m.id}`} className="lg lg-sm">{lang === "ar" ? m.nick : m.nickEn}</Link>)}
         </div>
       </section>
