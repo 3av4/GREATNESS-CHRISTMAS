@@ -1,107 +1,70 @@
 #!/usr/bin/env python3
 """Generates the binary brand assets in public/ (requires Pillow: `pip install pillow`).
 
-    python scripts/make-brand-assets.py brand      # public/brand/star.webp + public/icons/*
-    python scripts/make-brand-assets.py portraits   # restores the alpha channel of the portraits
+    python scripts/make-brand-assets.py brand       # public/icons/icon-{32,180,192,512}.png
+    python scripts/make-brand-assets.py webp        # lossless .webp copies of the brand PNGs
+    python scripts/make-brand-assets.py portraits   # restores the alpha channel of a flattened portrait
 
-`brand` rebuilds the chrome star mark and the PWA icons from code, so they never have to be
-hand-drawn and stay consistent with the site palette.
+`brand` renders the PWA/favicon icons from the official artwork in `public/brand/`
+(`star.webp` for the small sizes, `logo.webp` for 192/512). Nothing is redrawn.
 
-`portraits` recovers a transparent background for member portraits that were flattened onto a
-solid black matte (a PNG renamed from a JPEG has no alpha channel at all). It rebuilds each
-figure's silhouette row by row and keeps every real pixel, so dark outfits stay visible on the
-card. Pass source paths as extra arguments to override the defaults.
+`webp` re-encodes the official PNG artwork as **lossless** WebP: the pixels and the alpha
+channel stay identical (verified byte-for-byte on the visible pixels) and the files are ~10x
+smaller, which matters because the intro draws the star as 9-12 stacked layers.
+
+`portraits` recovers a transparent background for a portrait that was flattened onto a solid
+matte (a PNG renamed from a JPEG has no alpha channel at all). It rebuilds the figure's
+silhouette row by row and keeps every real pixel, so dark outfits stay visible on the card.
+Portraits that already have an alpha channel are left untouched.
 """
-import math
 import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-SS = 3  # supersampling for the star mark
+ICON_SIZES = (32, 180, 192, 512)
+NAVY = (4, 14, 34)
 
 
-def star_points(size, outer=0.46, inner=0.185, points=8, rot=0.0):
-    cx = cy = size / 2
-    R, r = size * outer, size * inner
-    return [
-        (
-            cx + (R if i % 2 == 0 else r) * math.cos(rot + i * math.pi / points - math.pi / 2),
-            cy + (R if i % 2 == 0 else r) * math.sin(rot + i * math.pi / points - math.pi / 2),
-        )
-        for i in range(points * 2)
-    ]
+def _fit(art, box):
+    """Scales `art` (RGBA) to fit inside a `box` x `box` square, keeping its aspect ratio."""
+    k = min(box / art.width, box / art.height)
+    return art.resize((max(1, round(art.width * k)), max(1, round(art.height * k))), Image.LANCZOS)
 
 
-def vertical_gradient(size, stops):
-    img = Image.new("RGB", (1, size))
-    px = img.load()
-    for y in range(size):
-        t = y / max(1, size - 1)
-        for i in range(len(stops) - 1):
-            (p0, c0), (p1, c1) = stops[i], stops[i + 1]
-            if p0 <= t <= p1:
-                k = (t - p0) / max(1e-6, p1 - p0)
-                px[0, y] = tuple(round(c0[j] + (c1[j] - c0[j]) * k) for j in range(3))
-                break
-    return img.resize((size, size))
-
-
-def make_star(size=1024):
-    S = size * SS
-    mask = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(mask).polygon(star_points(S), fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(SS * 0.35))
-
-    chrome = vertical_gradient(S, [
-        (0.00, (255, 255, 255)), (0.18, (232, 250, 255)), (0.38, (150, 214, 240)),
-        (0.52, (74, 118, 148)), (0.62, (168, 214, 236)), (0.80, (240, 252, 255)), (1.00, (120, 168, 196)),
-    ]).convert("RGBA")
-    chrome.putalpha(mask)
-
-    glow = Image.new("L", (S, S), 0)
-    gr = S * 0.30
-    ImageDraw.Draw(glow).ellipse((S / 2 - gr, S / 2 - gr, S / 2 + gr, S / 2 + gr), fill=140)
-    glow = glow.filter(ImageFilter.GaussianBlur(S * 0.11))
-    glow_layer = Image.new("RGBA", (S, S), (116, 232, 255, 0))
-    glow_layer.putalpha(glow)
-
-    bevel = vertical_gradient(S, [(0.0, (30, 74, 104)), (1.0, (12, 32, 48))]).convert("RGBA")
-    bevel.putalpha(mask)
-
-    shade = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(shade).polygon(star_points(S, outer=0.40, inner=0.15), fill=255)
-    shade = shade.filter(ImageFilter.GaussianBlur(SS * 0.6))
-
-    out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    out.alpha_composite(glow_layer)
-    out.alpha_composite(bevel, (0, int(S * 0.012)))
-    out.alpha_composite(chrome)
-    out.alpha_composite(Image.merge("RGBA", (*(Image.new("L", (S, S), v) for v in (6, 26, 40)), shade.point(lambda x: x * 150 // 255))))
-    return out.resize((size, size), Image.LANCZOS)
-
-
-def make_icon(star, size):
+def make_icon(art, size, fill=0.78):
+    """Paints `art` centred on a rounded navy tile (maskable-safe: content stays inside 80%)."""
     base = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    ImageDraw.Draw(base).rounded_rectangle((0, 0, size - 1, size - 1), radius=int(size * 0.22), fill=(4, 14, 34, 255))
+    ImageDraw.Draw(base).rounded_rectangle((0, 0, size - 1, size - 1), radius=int(size * 0.22), fill=NAVY + (255,))
     glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((size * 0.12, size * 0.10, size * 0.88, size * 0.86), fill=(0, 132, 204, 200))
+    ImageDraw.Draw(glow).ellipse((size * 0.12, size * 0.10, size * 0.88, size * 0.86), fill=(0, 132, 204, 190))
     base.alpha_composite(glow.filter(ImageFilter.GaussianBlur(size * 0.16)))
-    ImageDraw.Draw(base).ellipse(
-        (size * 0.055, size * 0.055, size * 0.945, size * 0.945),
-        outline=(120, 232, 255, 90), width=max(1, int(size * 0.012)),
-    )
-    mark = star.resize((int(size * 0.62), int(size * 0.62)), Image.LANCZOS)
+    mark = _fit(art, int(size * fill))
     base.alpha_composite(mark, ((size - mark.width) // 2, (size - mark.height) // 2))
     return base
 
 
 def build_brand():
-    star = make_star(1024)
-    star.save("public/brand/star.webp", "WEBP", lossless=True, quality=100, method=6)
-    for s in (32, 180, 192, 512):
-        make_icon(star, s).save(f"public/icons/icon-{s}.png", optimize=True)
-    print("wrote public/brand/star.webp and public/icons/icon-{32,180,192,512}.png")
+    star = Image.open("public/brand/star.webp").convert("RGBA")
+    logo = Image.open("public/brand/logo.webp").convert("RGBA")
+    for size in ICON_SIZES:
+        art = logo if size >= 192 else star
+        make_icon(art, size).save(f"public/icons/icon-{size}.png", optimize=True)
+    print("wrote public/icons/icon-{32,180,192,512}.png from public/brand/{star,logo}.webp")
+
+
+def build_webp(pairs=(("star", 1024), ("wordmark", 1024), ("names", 1024), ("logo", 1024))):
+    """Lossless WebP copies of the official PNG artwork (same pixels, ~10x smaller)."""
+    for name, _ in pairs:
+        png = f"public/brand/{name}.png"
+        try:
+            Image.open(png).convert("RGBA").save(
+                f"public/brand/{name}.webp", "WEBP", lossless=True, quality=100, method=6
+            )
+        except FileNotFoundError:
+            print(f"skip {png} (not found)")
+            continue
+        print(f"wrote public/brand/{name}.webp (lossless)")
 
 
 def _dilate_axis(m, k, axis):
@@ -156,6 +119,8 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "brand"
     if cmd == "brand":
         build_brand()
+    elif cmd == "webp":
+        build_webp()
     elif cmd == "portraits":
         build_portraits(sys.argv[2:] or ["public/members/m_abd1.png", "public/members/m_khrya.png"])
     else:
