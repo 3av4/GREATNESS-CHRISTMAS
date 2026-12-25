@@ -1,10 +1,10 @@
 import type { CSSProperties } from "react";
-import { MEMBERS } from "@/lib/members";
 
 /**
- * The official logo mark. The chrome star is a raster layer (it is also used as a texture by the
- * 3D world and as a CSS mask), while the wordmark and the ring of member names are rendered as
- * real text: they stay crisp at any size, follow the theme, and never depend on a missing file.
+ * The official logo assembled from its official layers (the artwork lives in `public/brand/`).
+ * Offsets were measured against the official composite: the star, the names ring and the
+ * background use the full canvas; the wordmark canvas sits at left 34.16% / top 30.95% with
+ * 31.39% size. Every layer keeps its transparent background.
  */
 export default function Logo({ layers, background = true, names = true, className = "", sheen = false }: {
   layers?: { bg?: CSSProperties; star?: CSSProperties; word?: CSSProperties; names?: CSSProperties };
@@ -18,23 +18,8 @@ export default function Logo({ layers, background = true, names = true, classNam
       {background && <img src="/brand/background.jpg" alt="" className="logo-bg" style={layers?.bg} />}
       <img src="/brand/star.webp" alt="" style={layers?.star} />
       {sheen && <div className="sheen" style={{ opacity: layers?.star?.opacity }} />}
-      <span className="logo-word" style={layers?.word} aria-hidden="true">GREATNESS</span>
-      {names && (
-        <span className="logo-names" style={layers?.names} aria-hidden="true">
-          {MEMBERS.map((m, i) => {
-            const angle = (i * 2 * Math.PI) / MEMBERS.length - Math.PI / 2;
-            return (
-              <span
-                key={m.id}
-                className="logo-name"
-                style={{ left: `${50 + 46 * Math.cos(angle)}%`, top: `${50 + 46 * Math.sin(angle)}%` }}
-              >
-                {m.nickEn}
-              </span>
-            );
-          })}
-        </span>
-      )}
+      <img src="/brand/wordmark.webp" alt="" className="logo-word" style={layers?.word} />
+      {names && <img src="/brand/names.webp" alt="" style={layers?.names} />}
     </div>
   );
 }

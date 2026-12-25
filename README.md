@@ -33,23 +33,26 @@ it cannot run on static-only **GitHub Pages**. Push this repository to **GitHub*
 - Build locally the same way Vercel does: `npm ci && npm run build`.
 
 ## Brand assets & member portraits
-Everything the pages reference now exists in `public/`, so no image renders as a broken link.
+All official artwork lives in `public/brand/` with a transparent background, and every path the
+pages reference exists, so nothing renders as a broken link.
 
-- `public/brand/star.webp` — the chrome frozen star (also used as a CSS mask and as the Babylon
-  texture of the 3D intro) and `public/icons/icon-{32,180,192,512}.png` — PWA/favicon icons.
-  Both are generated from code: `python scripts/make-brand-assets.py brand` (needs `pip install pillow`).
-- `public/brand/background.jpg` — the night-sky background behind the star.
-- The **wordmark** (`GREATNESS`) and the **ring of the eight names** are no longer images: they are
-  real text in `src/components/Logo.tsx` (chrome gradient + `cqw` sizing), so they stay sharp,
-  theme-aware and translatable.
-- Portraits: `public/members/m_abd1.png` (Abd I) and `public/members/m_khrya.png` (Khrya / Neiro)
-  ship with a **transparent** background. They were previously flattened onto a solid black matte
-  (a PNG renamed from a JPEG has no alpha channel); `python scripts/make-brand-assets.py portraits`
-  restores the alpha channel from such a flattened file.
-- Still to add (drop the files in, no code change needed):
-  `public/members/`: `m_hassan.webp`, `m_abd2.webp`, `m_touna.webp`, `m_hamdi.webp`, `m_linso.webp`,
-  `m_krar.webp` — transparent PNG/WebP, roughly 512–1024 px square. Until a file exists, the card
-  shows a designed monogram placeholder (star + the member's initial) instead of a broken image.
+- `star.webp` — the chrome star (also used as a CSS mask for the logo sheen and as the Babylon
+  texture of the 3D intro), `wordmark.webp` — «العظمة», `names.webp` — the ring of the eight names,
+  `logo.webp` — star + wordmark composite, `background.jpg` — the light/ice backdrop.
+- The logo is assembled from those layers in `src/components/Logo.tsx` (the wordmark offset is the
+  one measured against the official composite).
+- `public/icons/icon-{32,180,192,512}.png` are rendered from that artwork
+  (`python scripts/make-brand-assets.py brand`). Nothing is redrawn: the small sizes use the star,
+  192/512 use the star + wordmark composite on a navy tile.
+- The PNG sources were converted to **lossless WebP** (`python scripts/make-brand-assets.py webp`):
+  pixels and alpha stay identical, the files are ~10x smaller, which matters because the intro
+  draws the star as 9-12 stacked layers.
+- Portraits: all eight members ship in `public/members/` as RGBA PNGs with a transparent
+  background (`m_abd1`, `m_abd2`, `m_hassan`, `m_touna`, `m_khrya`, `m_hamdi`, `m_linso`, `m_krar`).
+  To replace one, overwrite the file — no code change needed. If a file were missing, the card shows
+  a designed monogram (star + initial) instead of a broken image.
+- `python scripts/make-brand-assets.py portraits <file>` restores the alpha channel of a portrait
+  that was accidentally flattened onto a solid matte (e.g. a PNG renamed from a JPEG).
 - Images uploaded from the admin/chat composer keep their transparency (`src/lib/image.ts` encodes
   WebP with alpha, with a PNG fallback).
 
