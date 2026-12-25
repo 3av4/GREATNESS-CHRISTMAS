@@ -120,8 +120,16 @@ textarea.field { resize: vertical; }
 /* ---------- logo ---------- */
 .logo { position: relative; width: min(420px, 82vw); aspect-ratio: 1; container-type: inline-size; direction: ltr; }
 .logo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.logo > img.logo-word { inset: auto; left: 34.16%; top: 30.95%; width: 31.39%; height: 31.39%; }
 .logo.with-bg > .logo-bg { border-radius: 8%; object-fit: cover; }
+/* wordmark: real text with a chrome gradient, so it never depends on a missing image */
+.logo-word { position: absolute; inset-inline: 0; top: 42%; text-align: center; font-size: 8.2cqw; font-weight: 900; letter-spacing: .12em; line-height: 1; direction: ltr; pointer-events: none;
+  background: linear-gradient(180deg, #fff 6%, #e9fbff 30%, #a6dcf6 45%, #2f6a92 58%, #eafaff 74%, #8fd8f6 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(0,168,255,.8)); }
+:root[data-theme="light"] .logo-word { background-image: linear-gradient(180deg, #07172d, #0033ff 58%, #07172d); filter: drop-shadow(0 2px 6px rgba(0,168,255,.35)); }
+/* ring of the eight member names: placed on a circle, kept upright (no rotation) */
+.logo-names { position: absolute; inset: 0; pointer-events: none; }
+.logo-name { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-size: 2.2cqw; font-weight: 900; letter-spacing: .12em; color: var(--cyan); text-shadow: 0 0 10px rgba(112,232,255,.85), 0 0 3px rgba(0,16,24,.9); }
+:root[data-theme="light"] .logo-name { color: #0a4a74; text-shadow: 0 0 8px rgba(0,168,255,.35); }
 .sheen { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, rgba(190,240,255,.95) 50%, transparent 62%) 0 0 / 300% 100%; -webkit-mask: url(/brand/star.webp) center / contain no-repeat; mask: url(/brand/star.webp) center / contain no-repeat; mix-blend-mode: overlay; animation: sheen 3.2s linear infinite; }
 @keyframes sheen { from { background-position: 120% 0; } to { background-position: -60% 0; } }
 
@@ -155,12 +163,16 @@ textarea.field { resize: vertical; }
 .mcard:hover { transform: perspective(900px) translateY(-8px) rotateX(var(--rx)) rotateY(var(--ry)); box-shadow: 0 24px 50px rgba(0,0,0,.5), 0 0 42px color-mix(in srgb, var(--bc) 60%, transparent); }
 .mcard-inner { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: radial-gradient(120% 80% at var(--mx) var(--my), color-mix(in srgb, var(--bc) 30%, transparent), transparent 55%), linear-gradient(165deg, var(--cc), #030817 92%); }
 .mcard-portrait { position: absolute; left: 0; right: 0; top: 6%; height: 68%; display: flex; justify-content: center; }
+/* soft halo behind the portrait so dark skins stay readable on dark cards */
+.mcard-portrait::before { content: ""; position: absolute; inset: 8% 14% 4%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--bc) 45%, transparent), transparent 72%); filter: blur(7px); }
+.mcard-portrait > * { position: relative; }
 /* square box centred in the card: the full artwork is contained; only its transparent margin can pass the edges */
-.portrait { height: 100%; aspect-ratio: 1; flex: none; object-fit: contain; }
-.mcard:hover .portrait { filter: drop-shadow(-2px 0 rgba(255,0,64,.55)) drop-shadow(2px 0 rgba(0,232,255,.55)); }
-.portrait-ph { height: 100%; aspect-ratio: 3 / 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-.portrait-ph img { width: 70%; opacity: .55; }
-.portrait-ph span { font-size: .72rem; color: #9fb3ca; }
+.portrait { height: 100%; aspect-ratio: 1; flex: none; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0, 4, 14, .55)); }
+.mcard:hover .portrait { filter: drop-shadow(0 10px 18px rgba(0,4,14,.55)) drop-shadow(-2px 0 rgba(255,0,64,.55)) drop-shadow(2px 0 rgba(0,232,255,.55)); }
+/* placeholder shown until a member portrait file is added to public/members */
+.portrait-ph { position: relative; height: 100%; aspect-ratio: 1; flex: none; display: grid; place-items: center; filter: drop-shadow(0 10px 18px rgba(0, 4, 14, .5)); }
+.portrait-ph img { width: 88%; opacity: .5; }
+.portrait-ph b { position: absolute; font-size: 3.4rem; font-weight: 900; line-height: 1; color: #f2faff; text-shadow: 0 0 22px color-mix(in srgb, var(--bc, #70e8ff) 90%, transparent), 0 0 4px rgba(0, 10, 24, .8); }
 .mcard-info { position: absolute; inset-inline: 10px; bottom: 10px; padding: 10px 12px; border-radius: 18px; background: rgba(3, 12, 30, .55); border: 1px solid rgba(220,240,255,.18); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); text-align: center; }
 .mcard-name { font-weight: 900; font-size: 1.3rem; text-shadow: 0 0 14px currentColor; }
 .rank { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .66rem; font-weight: 900; color: #fff; letter-spacing: .05em; }
