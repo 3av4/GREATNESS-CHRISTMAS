@@ -21,6 +21,17 @@ it cannot run on static-only **GitHub Pages**. Push this repository to **GitHub*
 4. Run `npx drizzle-kit push` once against your production `DATABASE_URL` to create the `push_subscriptions` and `app_secrets` tables.
 5. Add your Vercel domain to Firebase **Authentication → Settings → Authorized domains**.
 
+### Troubleshooting a failed Vercel build
+- `Error: DATABASE_URL is required` during *Collecting page data*: the build no longer needs `DATABASE_URL`
+  (the Postgres client is created lazily by `getDb()` in `src/db/index.ts`), so a fresh build must succeed
+  even when no database is configured. If you still see it, make sure you redeployed the latest commit.
+- `DATABASE_URL` is only needed at **runtime** for `/api/health`, `/api/push` and `/api/push/send`.
+  Without it, `/api/health` answers `503 {"ok":false,"error":"DATABASE_URL is not set"}` and push routes
+  answer `503` instead of crashing. Set the variable for the *Production*, *Preview* and *Development*
+  environments in Vercel, then redeploy (env changes only apply to new deployments).
+- After setting it, `https://<your-app>.vercel.app/api/health` should return `{"ok":true}`.
+- Build locally the same way Vercel does: `npm ci && npm run build`.
+
 ## Notes & Remaining Assets
 - `public/members/m_abd1.png` (Abd I) and `public/members/m_khrya.png` (Khrya / Neiro) are included and linked in `src/lib/members.ts`.
 - Make sure to add the remaining local assets into `public/` before publishing:

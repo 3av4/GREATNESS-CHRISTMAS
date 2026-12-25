@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import webpush from "web-push";
 import { eq, inArray, ne } from "drizzle-orm";
-import { db } from "@/db";
+import { getDb } from "@/db";
 import { pushSubscriptions } from "@/db/schema";
 import { vapid, verifyMember } from "@/lib/push-server";
 import { MEMBERS, SUPER_ID } from "@/lib/members";
@@ -14,6 +14,7 @@ export async function POST(req: Request) {
   const sender = await verifyMember(body?.idToken);
   if (!sender) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (sender.id !== SUPER_ID) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (!process.env.DATABASE_URL) return NextResponse.json({ error: "storage unavailable" }, { status: 503 });
   const all = body.targets === "all";
   const targets: string[] = all || !Array.isArray(body.targets)
     ? []
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
   if (Date.now() - (lastSend.get(sender.id) ?? 0) < 800) return NextResponse.json({ error: "slow down" }, { status: 429 });
   lastSend.set(sender.id, Date.now());
 
+  const db = getDb();
   const keys = await vapid();
   webpush.setVapidDetails("mailto:admin@greatness-members.app", keys.publicKey, keys.privateKey);
   const rows = await db.select().from(pushSubscriptions).where(all ? ne(pushSubscriptions.memberId, sender.id) : inArray(pushSubscriptions.memberId, targets));

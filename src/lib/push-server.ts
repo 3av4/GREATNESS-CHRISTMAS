@@ -1,6 +1,6 @@
 import webpush from "web-push";
 import { eq } from "drizzle-orm";
-import { db } from "@/db";
+import { getDb } from "@/db";
 import { appSecrets } from "@/db/schema";
 import { memberByEmail } from "./members";
 
@@ -11,6 +11,7 @@ export async function vapid() {
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
   }
+  const db = getDb();
   const read = async () => (await db.select().from(appSecrets).where(eq(appSecrets.key, "vapid")))[0];
   let row = await read();
   if (!row) {
@@ -29,8 +30,8 @@ export async function verifyMember(idToken: unknown) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ idToken }),
     cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const data = (await res.json()) as { users?: { email?: string }[] };
-  return memberByEmail(data.users?.[0]?.email);
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  const data = (await res.json().catch(() => null)) as { users?: { email?: string }[] } | null;
+  return memberByEmail(data?.users?.[0]?.email);
 }
