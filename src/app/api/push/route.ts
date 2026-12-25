@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { db } from "@/db";
+import { getDb } from "@/db";
 import { pushSubscriptions } from "@/db/schema";
 import { vapid, verifyMember } from "@/lib/push-server";
 
@@ -29,13 +29,23 @@ export async function POST(req: Request) {
     auth: String(sub.keys.auth),
     prefs: (body.prefs ?? {}) as Record<string, boolean>,
   };
-  await db.insert(pushSubscriptions).values(values).onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: values });
+  try {
+    await getDb().insert(pushSubscriptions).values(values).onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: values });
+  } catch {
+    return NextResponse.json({ error: "storage unavailable" }, { status: 503 });
+  }
   return NextResponse.json({ ok: true });
 }
 
 // The endpoint URL is an unguessable capability held only by the subscribing browser.
 export async function DELETE(req: Request) {
   const body = await req.json().catch(() => null);
-  if (typeof body?.endpoint === "string") await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, body.endpoint));
+  if (typeof body?.endpoint === "string") {
+    try {
+      await getDb().delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, body.endpoint));
+    } catch {
+      return NextResponse.json({ error: "storage unavailable" }, { status: 503 });
+    }
+  }
   return NextResponse.json({ ok: true });
 }
