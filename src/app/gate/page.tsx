@@ -2,6 +2,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import Logo from "@/components/Logo";
 import InstallButton from "@/components/InstallButton";
@@ -66,7 +67,7 @@ export default function GatePage() {
             </fieldset>
             <div className="relative">
               <input className="field !pe-14" type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)} required placeholder={tr("كلمة المرور", "Password")} aria-label={tr("كلمة المرور", "Password")} autoComplete="current-password" />
-              <button type="button" className="lg lg-sm lg-round absolute end-2 top-[7px]" onClick={() => setShow(!show)} aria-label={show ? tr("إخفاء كلمة المرور", "Hide password") : tr("إظهار كلمة المرور", "Show password")}>{show ? "🙈" : "👁️"}</button>
+              <button type="button" className="lg lg-sm lg-round absolute end-2 top-[7px]" onClick={() => setShow(!show)} aria-label={show ? tr("إخفاء كلمة المرور", "Hide password") : tr("إظهار كلمة المرور", "Show password")}>{show ? <EyeOff /> : <Eye />}</button>
             </div>
             {err && <p className="error text-center" role="alert">{err}</p>}
             <button className="lg lg-primary w-full" disabled={busy} data-loading={busy}>{tr("تسجيل الدخول", "Login")}</button>

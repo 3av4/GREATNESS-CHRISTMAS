@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { onDisconnect, onValue, ref, serverTimestamp, set, update } from "firebase/database";
 import { fbAuth, fbDb, initAnalytics } from "@/lib/firebase";
+import { Snowflake } from "lucide-react";
 import { MEMBERS, OWNER_ID, SUPER_ID, memberByEmail, memberById, memberEmail, mergeStyle, type CardStyle, type Member } from "@/lib/members";
 
 export type Mode = "loading" | "member" | "guest" | "offline";
@@ -177,7 +178,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     for (const n of notices) {
       if (announced.current.has(n.id)) continue;
       announced.current.add(n.id);
-      if (n.createdAt > bootAt.current && !n.read) toast(`🔔 ${n.title}`);
+      if (n.createdAt > bootAt.current && !n.read) toast(n.title);
     }
   }, [notices, toast]);
 
@@ -265,7 +266,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       {prompt && (
         <div className="modal-back" onClick={() => setPrompt(null)}>
           <div className="glass modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <div className="text-4xl">❄️</div>
+            <Snowflake size={40} strokeWidth={1.7} className="mx-auto text-[var(--cyan)]" aria-hidden="true" />
             <h3 className="mt-2 text-xl font-black">{tr("بوابة الأعضاء", "Members' Gate")}</h3>
             <p className="muted mt-2">{prompt}</p>
             <QuickSignIn close={() => setPrompt(null)} />

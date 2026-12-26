@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { onDisconnect, push, ref, remove, serverTimestamp, set, update } from "firebase/database";
 import { ensureAuth, fbDb } from "@/lib/firebase";
 import { entries, useValue } from "@/lib/hooks";
@@ -8,6 +8,7 @@ import { compressImage } from "@/lib/image";
 import { MEMBERS, memberById, type Member } from "@/lib/members";
 import { notify } from "@/lib/notify";
 import { useApp } from "@/components/AppProvider";
+import { Check, CheckCheck, ImagePlus, Lock, Menu, Pencil, Pin, PinOff, Reply, Search, Send, Smile, Sticker, Trash2, VolumeX, X } from "lucide-react";
 
 export type Message = {
   id: string; uid: string; memberId?: string; name: string; text?: string; image?: string; sticker?: string;
@@ -124,7 +125,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
         const msg = {
           uid: u.uid, memberId: member?.id ?? null, name: displayName,
           text: extra.sticker || extra.image ? null : body.slice(0, 2000),
-          replyTo: reply ? { id: reply.id, name: reply.name, text: (reply.text ?? reply.sticker ?? "🖼️").slice(0, 90) } : null,
+          replyTo: reply ? { id: reply.id, name: reply.name, text: (reply.text ?? reply.sticker ?? tr("صورة", "image")).slice(0, 90) } : null,
           createdAt: serverTimestamp(), ...extra,
         };
         const target = push(ref(fbDb(), msgPath));
@@ -134,13 +135,13 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
         remove(ref(fbDb(), `${typingPath}/${u.uid}`)).catch(() => {});
         lastTyping.current = 0;
         if (member) {
-          const preview = extra.sticker ?? (extra.image ? "🖼️" : body);
-          if (room.kind === "dm") notify([room.other.id], "dm", `💬 ${member.nick}`, preview, `/chat?dm=${member.id}`);
+          const preview = extra.sticker ?? (extra.image ? tr("صورة", "image") : body);
+          if (room.kind === "dm") notify([room.other.id], "dm", member.nick, preview, `/chat?dm=${member.id}`);
           else {
             const url = `/chat?c=${room.id}`;
             const mentioned = MEMBERS.filter((m) => m.id !== member.id && body.includes("@" + handleOf(m))).map((m) => m.id);
             if (mentioned.length) notify(mentioned, "mention", `@ ${member.nick}`, preview, url);
-            if (reply?.memberId && reply.memberId !== member.id && !mentioned.includes(reply.memberId)) notify([reply.memberId], "reply", `↩️ ${member.nick}`, preview, url);
+            if (reply?.memberId && reply.memberId !== member.id && !mentioned.includes(reply.memberId)) notify([reply.memberId], "reply", member.nick, preview, url);
           }
         }
       }
@@ -180,26 +181,38 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
       .map(([, v]) => ((v as { name?: string }).name ?? "").trim())
       .filter(Boolean);
   }, [reads, myLast, room, uid]);
-  const readLabel = () => {
-    if (!myLast) return "";
-    if (room.kind === "dm") return Number(reads?.[room.other.id] ?? 0) >= myLast.createdAt ? `✓✓ ${tr("قرأها", "Read by")} ${room.other.nick}` : tr("✓ أُرسلت", "✓ Sent");
-    if (!seenBy.length) return tr("✓ أُرسلت", "✓ Sent");
+  const sentTick = <><Check size={12} strokeWidth={2.6} className="ic-inline" />{tr("أُرسلت", "Sent")}</>;
+  const readLabel = (): ReactNode => {
+    if (!myLast) return null;
+    if (room.kind === "dm") {
+      const isRead = Number(reads?.[room.other.id] ?? 0) >= myLast.createdAt;
+      return isRead
+        ? <><CheckCheck size={12} strokeWidth={2.6} className="ic-inline" />{tr("قرأها", "Read by")} {room.other.nick}</>
+        : sentTick;
+    }
+    if (!seenBy.length) return sentTick;
     const MAX = 4;
-    return `✓✓ ${tr("تمت مشاهدة من", "Seen by")} ${seenBy.slice(0, MAX).join("، ")}${seenBy.length > MAX ? ` ${tr(`و ${seenBy.length - MAX} آخرين`, `+${seenBy.length - MAX}`)}` : ""}`;
+    return (
+      <>
+        <CheckCheck size={12} strokeWidth={2.6} className="ic-inline" />
+        {tr("تمت مشاهدة من", "Seen by")} {seenBy.slice(0, MAX).join("، ")}
+        {seenBy.length > MAX ? ` ${tr(`و ${seenBy.length - MAX} آخرين`, `+${seenBy.length - MAX}`)}` : ""}
+      </>
+    );
   };
   const fmt = (t: number) => new Date(t).toLocaleTimeString(lang === "ar" ? "ar" : "en", { hour: "2-digit", minute: "2-digit" });
 
   return (
     <div className="glass chat-main">
       <header className="flex items-center gap-2 border-b border-[var(--line)] p-2">
-        <button className="lg lg-sm lg-round min-[900px]:!hidden" onClick={onBack} aria-label={tr("رجوع", "Back")}>☰</button>
-        <b className="flex-1 truncate">{room.title} {room.kind === "dm" ? "🔒" : ""}</b>
+        <button className="lg lg-sm lg-round min-[900px]:!hidden" onClick={onBack} aria-label={tr("رجوع", "Back")}><Menu /></button>
+        <b className="flex flex-1 items-center gap-1 truncate">{room.title} {room.kind === "dm" && <Lock size={13} strokeWidth={2.4} />}</b>
         {search !== null && <input autoFocus className="field !min-h-8 !w-40 !py-1 text-sm" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("بحث…", "Search…")} />}
-        <button className="lg lg-sm lg-round" onClick={() => setSearch(search === null ? "" : null)} aria-label={tr("بحث", "Search")}>🔍</button>
+        <button className="lg lg-sm lg-round" onClick={() => setSearch(search === null ? "" : null)} aria-label={tr("بحث", "Search")}><Search /></button>
       </header>
       {pinned.length > 0 && search === null && (
         <button className="truncate border-b border-[var(--line)] px-3 py-1 text-start text-xs" onClick={() => document.getElementById(`m-${pinned[pinned.length - 1].id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
-          📌 ({pinned.length}) {pinned[pinned.length - 1].name}: {pinned[pinned.length - 1].text ?? "🖼️"}
+          <Pin size={12} strokeWidth={2.4} className="ic-inline" />({pinned.length}) {pinned[pinned.length - 1].name}: {pinned[pinned.length - 1].text ?? tr("صورة", "image")}
         </button>
       )}
       <div
@@ -212,7 +225,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
       >
         {error && <p className="error m-auto">{tr("لا يمكن قراءة هذه المحادثة حاليًا.", "This conversation can't be read right now.")}</p>}
         {!error && data === undefined && <p className="muted m-auto">{tr("جارٍ التحميل…", "Loading…")}</p>}
-        {!error && data === null && <p className="muted m-auto">{tr("لا رسائل بعد. ابدأ الحديث ❄️", "No messages yet. Start the conversation ❄️")}</p>}
+        {!error && data === null && <p className="muted m-auto">{tr("لا رسائل بعد. ابدأ الحديث.", "No messages yet. Start the conversation.")}</p>}
         {shown.map((m) => {
           const mine = m.uid === uid;
           const author = memberById(m.memberId);
@@ -221,7 +234,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
               <div className="flex items-baseline gap-2 text-xs">
                 <b style={{ color: author?.style.nameColor }}>{author ? (lang === "ar" ? author.nick : author.nickEn) : m.name}</b>
                 {!author && <span className="muted">({tr("زائر", "guest")})</span>}
-                <span className="muted">{fmt(m.createdAt)}{m.editedAt ? ` · ${tr("مُعدّلة", "edited")}` : ""}{m.pinned ? " 📌" : ""}</span>
+                <span className="muted">{fmt(m.createdAt)}{m.editedAt ? ` · ${tr("مُعدّلة", "edited")}` : ""}{m.pinned && <Pin size={11} strokeWidth={2.4} className="ic-inline" />}</span>
               </div>
               {m.replyTo && <div className="muted mb-1 border-s-2 border-[var(--cyan)] ps-2 text-xs">{m.replyTo.name}: {m.replyTo.text}</div>}
               {m.text && <div className="whitespace-pre-wrap" dir="auto"><RichText text={m.text} /></div>}
@@ -237,11 +250,11 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
               {active === m.id && mode !== "offline" && (
                 <div className="mt-2 flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
                   {QUICK.map((e) => <button key={e} className="lg lg-sm lg-round" onClick={() => react(m, e)}>{e}</button>)}
-                  <button className="lg lg-sm" onClick={() => { setReply(m); setEditing(null); setActive(null); }}>↩️ {tr("رد", "Reply")}</button>
-                  {mine && m.text && <button className="lg lg-sm" onClick={() => { setEditing(m); setReply(null); setText(m.text!); setActive(null); }}>✏️ {tr("تعديل", "Edit")}</button>}
-                  {(mine || canModerate(m)) && <button className="lg lg-sm lg-danger" onClick={() => { if (confirm(tr("حذف الرسالة؟", "Delete message?"))) remove(ref(fbDb(), `${msgPath}/${m.id}`)).catch(fail); }}>🗑️ {tr("حذف", "Delete")}</button>}
-                  {canModerate(m) && <button className="lg lg-sm" onClick={() => update(ref(fbDb(), `${msgPath}/${m.id}`), { pinned: !m.pinned || null }).catch(fail)}>📌 {m.pinned ? tr("إلغاء التثبيت", "Unpin") : tr("تثبيت", "Pin")}</button>}
-                  {canModerate(m) && !mine && <button className="lg lg-sm" onClick={() => set(ref(fbDb(), `mutes/${m.uid}`), mutes?.[m.uid] ? null : { name: m.name, at: serverTimestamp() }).then(() => toast(tr("تم", "Done"))).catch(fail)}>🔇 {mutes?.[m.uid] ? tr("إلغاء الكتم", "Unmute") : tr("كتم", "Mute")}</button>}
+                  <button className="lg lg-sm" onClick={() => { setReply(m); setEditing(null); setActive(null); }}><Reply /> {tr("رد", "Reply")}</button>
+                  {mine && m.text && <button className="lg lg-sm" onClick={() => { setEditing(m); setReply(null); setText(m.text!); setActive(null); }}><Pencil /> {tr("تعديل", "Edit")}</button>}
+                  {(mine || canModerate(m)) && <button className="lg lg-sm lg-danger" onClick={() => { if (confirm(tr("حذف الرسالة؟", "Delete message?"))) remove(ref(fbDb(), `${msgPath}/${m.id}`)).catch(fail); }}><Trash2 /> {tr("حذف", "Delete")}</button>}
+                  {canModerate(m) && <button className="lg lg-sm" onClick={() => update(ref(fbDb(), `${msgPath}/${m.id}`), { pinned: !m.pinned || null }).catch(fail)}>{m.pinned ? <PinOff /> : <Pin />} {m.pinned ? tr("إلغاء التثبيت", "Unpin") : tr("تثبيت", "Pin")}</button>}
+                  {canModerate(m) && !mine && <button className="lg lg-sm" onClick={() => set(ref(fbDb(), `mutes/${m.uid}`), mutes?.[m.uid] ? null : { name: m.name, at: serverTimestamp() }).then(() => toast(tr("تم", "Done"))).catch(fail)}><VolumeX /> {mutes?.[m.uid] ? tr("إلغاء الكتم", "Unmute") : tr("كتم", "Mute")}</button>}
                 </div>
               )}
               {m.id === myLast?.id && <div className="muted mt-1 text-[.65rem]" title={seenBy.join("، ")}>{readLabel()}</div>}
@@ -251,13 +264,13 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
       </div>
       <div className="muted h-5 px-3 text-xs">{typingNames.length > 0 && `${typingNames.slice(0, 3).join("، ")} ${tr("يكتب…", "is typing…")}`}</div>
       {muted || locked || mode === "offline" ? (
-        <div className="composer muted text-center">{muted ? tr("🔇 أنت مكتوم من المشرفين.", "🔇 You have been muted by moderators.") : mode === "offline" ? tr("وضع القراءة فقط.", "Read-only mode.") : tr("🔒 القناة مقفلة.", "🔒 This channel is locked.")}</div>
+        <div className="composer muted flex items-center justify-center gap-1.5 text-center">{muted ? <><VolumeX size={16} strokeWidth={2} />{tr("أنت مكتوم من المشرفين.", "You have been muted by moderators.")}</> : mode === "offline" ? tr("وضع القراءة فقط.", "Read-only mode.") : <><Lock size={16} strokeWidth={2} />{tr("القناة مقفلة.", "This channel is locked.")}</>}</div>
       ) : (
         <div className="composer">
           {(reply || editing) && (
             <div className="mb-1 flex items-center gap-2 text-xs">
-              <span className="flex-1 truncate">{editing ? `✏️ ${tr("تعديل الرسالة", "Editing message")}` : `↩️ ${reply!.name}: ${reply!.text ?? "🖼️"}`}</span>
-              <button className="lg lg-sm lg-round" onClick={() => { setReply(null); if (editing) setText(""); setEditing(null); }}>✕</button>
+              <span className="flex flex-1 items-center gap-1 truncate">{editing ? <><Pencil size={14} strokeWidth={2.2} />{tr("تعديل الرسالة", "Editing message")}</> : <><Reply size={14} strokeWidth={2.2} />{reply!.name}: {reply!.text ?? tr("صورة", "image")}</>}</span>
+              <button className="lg lg-sm lg-round" onClick={() => { setReply(null); if (editing) setText(""); setEditing(null); }}><X /></button>
             </div>
           )}
           {suggestions.length > 0 && (
@@ -268,10 +281,10 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
           {panel === "emoji" && <div className="picker">{EMOJI.map((e) => <button key={e} onClick={() => setText(text + e)}>{e}</button>)}</div>}
           {panel === "sticker" && <div className="picker !text-4xl">{STICKERS.map((s) => <button key={s} onClick={() => send({ sticker: s })}>{s}</button>)}</div>}
           <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); send(); }}>
-            <button type="button" className="lg lg-round" onClick={() => setPanel(panel === "emoji" ? null : "emoji")} aria-label="Emoji">😊</button>
-            <button type="button" className="lg lg-round" onClick={() => setPanel(panel === "sticker" ? null : "sticker")} aria-label={tr("ملصقات", "Stickers")}>🧊</button>
+            <button type="button" className="lg lg-round" onClick={() => setPanel(panel === "emoji" ? null : "emoji")} aria-label="Emoji"><Smile /></button>
+            <button type="button" className="lg lg-round" onClick={() => setPanel(panel === "sticker" ? null : "sticker")} aria-label={tr("ملصقات", "Stickers")}><Sticker /></button>
             <label className="lg lg-round" aria-label={tr("صورة", "Image")}>
-              🖼️
+              <ImagePlus />
               <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
@@ -281,7 +294,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
               }} />
             </label>
             <input className="field min-w-0" value={text} maxLength={2000} dir="auto" onChange={(e) => onType(e.target.value)} placeholder={tr("اكتب رسالة…", "Write a message…")} />
-            <button className="lg lg-primary lg-round" disabled={busy || !text.trim()} aria-label={tr("إرسال", "Send")}>➤</button>
+            <button className="lg lg-primary lg-round" disabled={busy || !text.trim()} aria-label={tr("إرسال", "Send")}><Send /></button>
           </form>
         </div>
       )}

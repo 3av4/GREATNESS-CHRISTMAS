@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { FastForward, Volume2, VolumeX } from "lucide-react";
 import type { World } from "../world/scene";
 import { Snow, type EngineState } from "../world/WinterWorld";
 import Logo from "../Logo";
@@ -106,13 +107,13 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
           aria-label={prefs.sound ? tr("كتم الصوت", "Mute") : tr("تشغيل الصوت", "Unmute")}
           title={soundBlocked ? tr("المس لتشغيل الصوت", "Tap for sound") : undefined}
         >
-          {prefs.sound && !soundBlocked ? "🔊" : "🔇"}
+          {prefs.sound && !soundBlocked ? <Volume2 /> : <VolumeX />}
         </button>
         {soundBlocked && prefs.sound && <span className="muted text-xs">{tr("المس لتشغيل الصوت", "Tap for sound")}</span>}
         <span className="flex-1" />
         {elapsed >= 10 && (
           <button className="lg fade-in" onClick={() => setFast(true)} disabled={fast}>
-            {tr("تخطّي", "Skip")} ⏩
+            {tr("تخطّي", "Skip")} <FastForward />
           </button>
         )}
       </div>

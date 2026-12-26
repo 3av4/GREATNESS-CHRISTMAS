@@ -11,12 +11,13 @@ import { compressImage } from "@/lib/image";
 import { MEMBERS, RANKS, SUPER_ID } from "@/lib/members";
 import { useNews, type News } from "@/lib/news";
 import { notify, type NoticeType } from "@/lib/notify";
+import { Image as ImageIcon, Lock, Megaphone, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 
 /** Runs a database write and reports success/failure. Rules enforce the real permissions. */
 function useAction() {
   const { tr, toast, reportDbError } = useApp();
   return async (op: () => Promise<unknown>) => {
-    try { await op(); toast(tr("تم ✅", "Done ✅")); return true; }
+    try { await op(); toast(tr("تم", "Done")); return true; }
     catch (e) { reportDbError(e); toast(tr("رفضت قاعدة البيانات العملية.", "The database rejected this action.")); return false; }
   };
 }
@@ -97,9 +98,9 @@ function ChatModeration() {
           const locked = !isSuper && m.memberId === SUPER_ID;
           return (
             <div className="row" key={m.id}>
-              <span className="min-w-0 flex-1 truncate"><b>{m.name}:</b> {m.text ?? m.sticker ?? "🖼️"}</span>
-              <button className="lg lg-sm" disabled={locked} onClick={() => act(() => update(ref(fbDb(), `messages/${c}/${m.id}`), { pinned: !m.pinned || null }))}>{m.pinned ? tr("إلغاء التثبيت", "Unpin") : "📌"}</button>
-              <button className="lg lg-sm lg-danger" disabled={locked} onClick={() => act(() => del(`messages/${c}/${m.id}`))}>🗑️</button>
+              <span className="min-w-0 flex-1 truncate"><b>{m.name}:</b> {m.text ?? m.sticker ?? <ImageIcon size={14} strokeWidth={2} className="ic-inline" />}</span>
+              <button className="lg lg-sm" disabled={locked} onClick={() => act(() => update(ref(fbDb(), `messages/${c}/${m.id}`), { pinned: !m.pinned || null }))}>{m.pinned ? <><PinOff /> {tr("إلغاء التثبيت", "Unpin")}</> : <Pin />}</button>
+              <button className="lg lg-sm lg-danger" disabled={locked} onClick={() => act(() => del(`messages/${c}/${m.id}`))} aria-label={tr("حذف", "Delete")}><Trash2 /></button>
             </div>
           );
         })}
@@ -132,10 +133,10 @@ function Channels() {
       </form>
       {channels.map((c) => (
         <div className="row" key={c.id}>
-          <b className="flex-1"># {c.name} {c.locked ? "🔒" : ""}</b>
+          <b className="flex flex-1 items-center gap-1"># {c.name} {c.locked && <Lock size={13} strokeWidth={2.4} />}</b>
           <button className="lg lg-sm" onClick={() => { const n = prompt(tr("الاسم الجديد", "New name"), c.name); if (n?.trim()) act(() => update(ref(fbDb(), `channels/${c.id}`), { name: n.trim() })); }}>{tr("إعادة تسمية", "Rename")}</button>
           <button className="lg lg-sm" onClick={() => act(() => update(ref(fbDb(), `channels/${c.id}`), { name: c.name, locked: !c.locked }))}>{c.locked ? tr("فتح", "Unlock") : tr("قفل", "Lock")}</button>
-          <button className="lg lg-sm lg-danger" disabled={c.id === "general"} onClick={() => { if (confirm(tr("حذف القناة؟", "Delete channel?"))) act(() => del(`channels/${c.id}`)); }}>🗑️</button>
+          <button className="lg lg-sm lg-danger" disabled={c.id === "general"} onClick={() => { if (confirm(tr("حذف القناة؟", "Delete channel?"))) act(() => del(`channels/${c.id}`)); }} aria-label={tr("حذف القناة", "Delete channel")}><Trash2 /></button>
         </div>
       ))}
     </div>
@@ -154,7 +155,7 @@ function NewsAdmin() {
     const payload = { ...f, title: f.title.trim(), body: f.body.trim(), authorId: member!.id, authorName: editing?.authorName ?? member!.nick, createdAt: editing?.createdAt ?? serverTimestamp() };
     const target = editing ? ref(fbDb(), `news/${editing.id}`) : push(ref(fbDb(), "news"));
     if (await act(() => set(target, payload))) {
-      if (!editing) notify("all", "news", `📰 ${payload.title}`, payload.body, "/news");
+      if (!editing) notify("all", "news", payload.title, payload.body, "/news");
       setF(EMPTY); setEditing(null);
     }
   };
@@ -167,20 +168,20 @@ function NewsAdmin() {
           <select className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}><option value="news">{tr("خبر", "News")}</option><option value="announcement">{tr("إعلان", "Announcement")}</option></select>
           <input className="field" type="url" pattern="https://.*" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="https://…" />
         </div>
-        <label className="lg justify-self-start">🖼️ {f.image ? tr("تغيير الصورة", "Change image") : tr("إضافة صورة", "Add image")}
+        <label className="lg justify-self-start"><ImageIcon /> {f.image ? tr("تغيير الصورة", "Change image") : tr("إضافة صورة", "Add image")}
           <input type="file" accept="image/*" className="sr-only" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; try { const image = await compressImage(file); setF((x) => ({ ...x, image })); } catch { toast(tr("تعذّر تجهيز الصورة.", "Could not process the image.")); } }} />
         </label>
         {f.image && <img src={f.image} alt="" className="max-h-40 justify-self-start rounded-xl" />}
-        <label className="toggle"><span>📌 {tr("تثبيت", "Pin")}</span><input type="checkbox" checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} /></label>
+        <label className="toggle"><span><Pin size={14} strokeWidth={2.4} className="ic-inline" />{tr("تثبيت", "Pin")}</span><input type="checkbox" checked={f.pinned} onChange={(e) => setF({ ...f, pinned: e.target.checked })} /></label>
         <div className="flex gap-2"><button className="lg lg-primary">{editing ? tr("حفظ التعديل", "Save changes") : tr("نشر", "Publish")}</button>{editing && <button type="button" className="lg" onClick={() => { setEditing(null); setF(EMPTY); }}>{tr("إلغاء", "Cancel")}</button>}</div>
       </form>
       <div className="glass panel mt-4">
         {items.map((n) => (
           <div className="row" key={n.id}>
             <b className="min-w-0 flex-1 truncate">{n.title}</b>
-            <button className="lg lg-sm" onClick={() => act(() => update(ref(fbDb(), `news/${n.id}`), { pinned: !n.pinned }))}>{n.pinned ? tr("إلغاء التثبيت", "Unpin") : "📌"}</button>
-            <button className="lg lg-sm" onClick={() => { setEditing(n); setF({ title: n.title, body: n.body, category: n.category, image: n.image ?? "", link: n.link ?? "", pinned: !!n.pinned }); scrollTo({ top: 0, behavior: "smooth" }); }}>✏️</button>
-            <button className="lg lg-sm lg-danger" onClick={() => { if (confirm(tr("حذف؟", "Delete?"))) act(() => del(`news/${n.id}`).then(() => del(`comments/${n.id}`))); }}>🗑️</button>
+            <button className="lg lg-sm" onClick={() => act(() => update(ref(fbDb(), `news/${n.id}`), { pinned: !n.pinned }))}>{n.pinned ? <><PinOff /> {tr("إلغاء التثبيت", "Unpin")}</> : <Pin />}</button>
+            <button className="lg lg-sm" onClick={() => { setEditing(n); setF({ title: n.title, body: n.body, category: n.category, image: n.image ?? "", link: n.link ?? "", pinned: !!n.pinned }); scrollTo({ top: 0, behavior: "smooth" }); }} aria-label={tr("تعديل", "Edit")}><Pencil /></button>
+            <button className="lg lg-sm lg-danger" onClick={() => { if (confirm(tr("حذف؟", "Delete?"))) act(() => del(`news/${n.id}`).then(() => del(`comments/${n.id}`))); }} aria-label={tr("حذف", "Delete")}><Trash2 /></button>
           </div>
         ))}
         {!items.length && <p className="muted text-center">{tr("لا منشورات.", "No posts.")}</p>}
@@ -203,7 +204,7 @@ function EventsAdmin() {
         e.preventDefault();
         const target = id ? ref(fbDb(), `events/${id}`) : push(ref(fbDb(), "events"));
         if (await act(() => set(target, { ...f, createdAt: serverTimestamp() }))) {
-          if (!id) notify("all", "event", `📅 ${f.title}`, f.date, "/news");
+          if (!id) notify("all", "event", f.title, f.date, "/news");
           setF(blank); setId(null);
         }
       }}>
@@ -217,8 +218,8 @@ function EventsAdmin() {
         {(entries<Omit<Ev, "id">>(data) as Ev[]).map((ev) => (
           <div className="row" key={ev.id}>
             <b className="flex-1">{ev.title} <span className="muted text-xs">{ev.date}</span></b>
-            <button className="lg lg-sm" onClick={() => { setId(ev.id); setF({ title: ev.title, description: ev.description ?? "", date: ev.date, location: ev.location ?? "" }); }}>✏️</button>
-            <button className="lg lg-sm lg-danger" onClick={() => act(() => del(`events/${ev.id}`))}>🗑️</button>
+            <button className="lg lg-sm" onClick={() => { setId(ev.id); setF({ title: ev.title, description: ev.description ?? "", date: ev.date, location: ev.location ?? "" }); }} aria-label={tr("تعديل", "Edit")}><Pencil /></button>
+            <button className="lg lg-sm lg-danger" onClick={() => act(() => del(`events/${ev.id}`))} aria-label={tr("حذف", "Delete")}><Trash2 /></button>
           </div>
         ))}
         {!data && <p className="muted text-center">{tr("لا فعاليات.", "No events.")}</p>}
@@ -261,10 +262,10 @@ function Notifications() {
         <input className="field" required maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr("عنوان الإشعار", "Notification title")} />
         <input className="field" maxLength={160} value={body} onChange={(e) => setBody(e.target.value)} placeholder={tr("النص", "Body")} />
         <select className="field" value={type} onChange={(e) => setType(e.target.value as NoticeType)}><option value="update">{tr("تحديث", "Update")}</option><option value="news">{tr("خبر", "News")}</option><option value="event">{tr("فعالية", "Event")}</option></select>
-        <button className="lg lg-primary justify-self-start">📣 {tr("إرسال للجميع", "Broadcast")}</button>
+        <button className="lg lg-primary justify-self-start"><Megaphone /> {tr("إرسال للجميع", "Broadcast")}</button>
       </form>
       <div className="glass panel mt-4">
-        {entries<{ title: string; createdAt: number }>(data).reverse().map((a) => <div className="row" key={a.id}><span className="flex-1">{a.title}</span><button className="lg lg-sm lg-danger" onClick={() => act(() => del(`announcements/${a.id}`))}>🗑️</button></div>)}
+        {entries<{ title: string; createdAt: number }>(data).reverse().map((a) => <div className="row" key={a.id}><span className="flex-1">{a.title}</span><button className="lg lg-sm lg-danger" onClick={() => act(() => del(`announcements/${a.id}`))} aria-label={tr("حذف", "Delete")}><Trash2 /></button></div>)}
         {!data && <p className="muted text-center">{tr("لا إعلانات مرسلة.", "No broadcasts yet.")}</p>}
       </div>
     </>
@@ -287,7 +288,7 @@ function Admin() {
   const wanted = useSearchParams().get("tab");
   const [tab, setTab] = useState(wanted ?? "");
   if (mode === "loading") return <div className="glass panel text-center">…</div>;
-  if (!isStaff) return <div className="glass panel mx-auto max-w-md text-center">🔒 {tr("لا تملك صلاحية الدخول إلى لوحة الإدارة.", "You don't have access to the Admin Panel.")}</div>;
+  if (!isStaff) return <div className="glass panel mx-auto max-w-md text-center"><Lock size={22} strokeWidth={2} className="mx-auto mb-2" />{tr("لا تملك صلاحية الدخول إلى لوحة الإدارة.", "You don't have access to the Admin Panel.")}</div>;
   const tabs = TABS.filter((t) => isSuper || t.owner);
   const current = tabs.find((t) => t.id === tab) ?? tabs[0];
   return (
