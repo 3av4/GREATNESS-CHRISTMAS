@@ -48,7 +48,7 @@ export default function AccountPage() {
     <label className="toggle"><span>{label}</span><input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} /></label>
   );
   const notifyLabels: [keyof Prefs["notify"], string][] = [
-    ["dm", tr("الرسائل الخاصة", "Direct messages")], ["mention", tr("الإشارات", "Mentions")], ["reply", tr("الردود", "Replies")],
+    ["chat", tr("رسائل الشات العام", "General chat messages")], ["dm", tr("الرسائل الخاصة", "Direct messages")], ["mention", tr("الإشارات", "Mentions")], ["reply", tr("الردود", "Replies")],
     ["reaction", tr("التفاعلات", "Reactions")], ["news", tr("الأخبار", "News")], ["event", tr("الفعاليات", "Events")], ["update", tr("التحديثات", "Updates")],
   ];
   const push = async () => {

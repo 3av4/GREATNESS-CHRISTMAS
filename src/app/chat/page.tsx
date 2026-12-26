@@ -9,7 +9,7 @@ import { MEMBERS, memberById } from "@/lib/members";
 import { Lock } from "lucide-react";
 
 function Chat() {
-  const { tr, lang, member, mode, promptSignIn } = useApp();
+  const { tr, lang, member, mode, promptSignIn, markChatRead } = useApp();
   const params = useSearchParams();
   const channels = useChannels();
   const { data: presence } = useValue<Record<string, Presence>>("presence");
@@ -30,6 +30,13 @@ function Chat() {
   useEffect(() => {
     try { sessionStorage.setItem("gr_room", JSON.stringify(sel)); } catch { /* ignore */ }
   }, [sel]);
+
+  // while the chat page is open the green dot stays off (new messages are being read live)
+  useEffect(() => {
+    markChatRead();
+    const t = setInterval(markChatRead, 15000);
+    return () => clearInterval(t);
+  }, [markChatRead]);
 
   const qc = params.get("c"), qdm = params.get("dm");
   useEffect(() => {

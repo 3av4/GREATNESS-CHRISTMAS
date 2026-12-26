@@ -13,14 +13,16 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const sender = await verifyMember(body?.idToken);
   if (!sender) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (sender.id !== SUPER_ID) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (!process.env.DATABASE_URL) return NextResponse.json({ error: "storage unavailable" }, { status: 503 });
-  const all = body.targets === "all";
+  const isSuper = sender.id === SUPER_ID;
+  // members may notify specific other members (chat/DM), only the super admin may broadcast
+  if (body.targets === "all" && !isSuper) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const all = body.targets === "all" && isSuper;
   const targets: string[] = all || !Array.isArray(body.targets)
     ? []
-    : body.targets.filter((t: unknown) => MEMBERS.some((m) => m.id === t) && t !== sender.id);
+    : Array.from(new Set<string>(body.targets.filter((t: unknown): t is string => typeof t === "string" && MEMBERS.some((m) => m.id === t) && t !== sender.id)));
   if (!all && !targets.length) return NextResponse.json({ sent: 0 });
-  if (Date.now() - (lastSend.get(sender.id) ?? 0) < 800) return NextResponse.json({ error: "slow down" }, { status: 429 });
+  if (Date.now() - (lastSend.get(sender.id) ?? 0) < (isSuper ? 800 : 2500)) return NextResponse.json({ error: "slow down" }, { status: 429 });
   lastSend.set(sender.id, Date.now());
 
   const db = getDb();

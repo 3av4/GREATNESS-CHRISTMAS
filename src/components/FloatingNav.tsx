@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
+import { Trash2 } from "lucide-react";
 
 const I = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -20,7 +21,7 @@ const ICONS = {
 };
 
 export default function FloatingNav() {
-  const { tr, mode, isStaff, logout, leaveOffline, notices, markNoticesRead, lang, setLang, member } = useApp();
+  const { tr, mode, isStaff, logout, leaveOffline, notices, markNoticesRead, clearNotices, chatUnread, lang, setLang, member } = useApp();
   const path = usePathname();
   const router = useRouter();
   const [mini, setMini] = useState(false);
@@ -80,7 +81,10 @@ export default function FloatingNav() {
           <div className="glass notices">
             <div className="mb-2 flex items-center justify-between">
               <b>{tr("الإشعارات", "Notifications")}</b>
-              <button className="lg lg-sm" onClick={() => { markNoticesRead(); setOpen(false); }}>{tr("تمت القراءة", "Mark read")}</button>
+              <div className="flex gap-1">
+                <button className="lg lg-sm" onClick={() => { markNoticesRead(); setOpen(false); }}>{tr("تمت القراءة", "Mark read")}</button>
+                <button className="lg lg-sm" onClick={clearNotices}><Trash2 /> {tr("مسح الكل", "Clear all")}</button>
+              </div>
             </div>
             {!notices.length && <p className="muted py-4 text-center text-sm">{tr("لا توجد إشعارات بعد.", "No notifications yet.")}</p>}
             {notices.map((n) => (
@@ -98,6 +102,7 @@ export default function FloatingNav() {
           {items.map((i) => (
             <Link key={i.href} href={i.href} className={`nav-item ${i.desktop ? "desktop-only" : ""}`} data-active={active === i.href} aria-current={active === i.href ? "page" : undefined}>
               <I d={ICONS[i.icon]} />
+              {i.href === "/chat" && chatUnread > 0 && <span className="nav-dot" title={tr("رسائل غير مقروءة", "Unread messages")} />}
               <span>{i.label}</span>
             </Link>
           ))}

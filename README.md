@@ -56,6 +56,21 @@ pages reference exists, so nothing renders as a broken link.
 - Images uploaded from the admin/chat composer keep their transparency (`src/lib/image.ts` encodes
   WebP with alpha, with a PNG fallback).
 
+## Chat notifications (green dot + phone push)
+- Every new message in a channel notifies the other members (in-app bell + Web Push); a direct
+  message notifies the recipient. Mentions and replies keep their own, more specific notice.
+- The **chat tab shows a green dot** while a chat notification is unread; opening `/chat` clears it
+  (`markChatRead` in `AppProvider`, timestamp kept in `localStorage.gr_seen_chat`).
+- The bell panel has **مسح الكل / Clear all**: it deletes `notifications/{memberId}` and hides the
+  broadcasts the member has already seen (`localStorage.gr_cleared`).
+- Push needs the member to press **الحساب → تفعيل إشعارات الدفع** once (and `DATABASE_URL` +
+  VAPID keys on the server). `/api/push/send` accepts any member for 1-to-1 targets with a 2.5 s
+  per-member rate limit; only the super admin may broadcast (`all`).
+- Per-type switches live in Account → الإشعارات (a new **رسائل الشات العام** switch).
+- Rules: `notifications/{mid}/{id}` may be created by a member only when `from` equals their own
+  member id (and they are not the recipient), so members can ring each other's bell but cannot spam
+  the whole roster. **Publish `database.rules.json`**.
+
 ## Shared stickers
 The sticker button in the chat composer opens a real image-sticker library (it used to be a list of
 emoji).

@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
-import { onDisconnect, onValue, ref, serverTimestamp, set, update } from "firebase/database";
+import { onDisconnect, onValue, ref, remove, serverTimestamp, set, update } from "firebase/database";
 import { fbAuth, fbDb, initAnalytics } from "@/lib/firebase";
 import { Snowflake } from "lucide-react";
 import { MEMBERS, OWNER_ID, SUPER_ID, memberByEmail, memberById, memberEmail, mergeStyle, type CardStyle, type Member } from "@/lib/members";
@@ -13,13 +13,13 @@ export type Prefs = {
   snow: boolean;
   sound: boolean;
   theme: "dark" | "light";
-  notify: { dm: boolean; mention: boolean; reply: boolean; reaction: boolean; news: boolean; event: boolean; update: boolean };
+  notify: { chat: boolean; dm: boolean; mention: boolean; reply: boolean; reaction: boolean; news: boolean; event: boolean; update: boolean };
 };
 export type Notice = { id: string; type: string; title: string; body?: string; url?: string; createdAt: number; read?: boolean; broadcast?: boolean };
 
 const DEFAULT_PREFS: Prefs = {
   motion: true, snow: true, sound: true, theme: "dark",
-  notify: { dm: true, mention: true, reply: true, reaction: true, news: true, event: true, update: true },
+  notify: { chat: true, dm: true, mention: true, reply: true, reaction: true, news: true, event: true, update: true },
 };
 
 type Ctx = {
@@ -49,7 +49,13 @@ type Ctx = {
   reportDbError: (e: unknown) => void;
   notices: Notice[];
   markNoticesRead: () => void;
+  markChatRead: () => void;
+  clearNotices: () => void;
+  chatUnread: number;
 };
+
+/** Notifications that belong to the chat (they drive the green dot on the chat tab). */
+const CHAT_NOTICES = new Set(["chat", "dm", "mention", "reply", "reaction"]);
 
 const AppCtx = createContext<Ctx | null>(null);
 export const useApp = () => {
@@ -78,6 +84,9 @@ export default function AppProvider({ children }: { children: ReactNode }) {
   const [personal, setPersonal] = useState<Notice[]>([]);
   const [broadcast, setBroadcast] = useState<Notice[]>([]);
   const [seenAt, setSeenAt] = useState(0);
+  const [seenChat, setSeenChat] = useState(0);
+  const [cleared, setCleared] = useState(0);
+  const seenChatRef = useRef(0);
   const bootAt = useRef(0);
 
   const member = offline ? null : memberByEmail(user?.email);
@@ -106,6 +115,10 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     setGuestName(g);
     setLangState(store.get("gr_lang") === "en" ? "en" : "ar");
     setSeenAt(Number(store.get("gr_seen") ?? 0));
+    const seenChatStored = Number(store.get("gr_seen_chat") ?? 0);
+    seenChatRef.current = seenChatStored;
+    setSeenChat(seenChatStored);
+    setCleared(Number(store.get("gr_cleared") ?? 0));
     try {
       const p = JSON.parse(store.get("gr_prefs") ?? "null");
       if (p) setPrefsState({ ...DEFAULT_PREFS, ...p, notify: { ...DEFAULT_PREFS.notify, ...p.notify } });
@@ -166,12 +179,15 @@ export default function AppProvider({ children }: { children: ReactNode }) {
 
   const notices = useMemo(
     () => [...personal, ...broadcast]
+      .filter((n) => (n.createdAt ?? 0) > cleared)
       .filter((n) => prefs.notify[n.type as keyof Prefs["notify"]] !== false)
-      .map((n) => ({ ...n, read: n.createdAt <= seenAt }))
+      // chat notifications go quiet as soon as the chat is opened, without touching the rest
+      .map((n) => ({ ...n, read: n.createdAt <= (CHAT_NOTICES.has(n.type) ? Math.max(seenAt, seenChat) : seenAt) }))
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, 50),
-    [personal, broadcast, seenAt, prefs.notify],
+    [personal, broadcast, cleared, seenAt, seenChat, prefs.notify],
   );
+  const chatUnread = useMemo(() => notices.filter((n) => !n.read && CHAT_NOTICES.has(n.type)).length, [notices]);
 
   const announced = useRef(new Set<string>());
   useEffect(() => {
@@ -185,8 +201,29 @@ export default function AppProvider({ children }: { children: ReactNode }) {
   const markNoticesRead = useCallback(() => {
     const now = Date.now();
     store.set("gr_seen", String(now));
+    store.set("gr_seen_chat", String(now));
+    seenChatRef.current = now;
     setSeenAt(now);
+    setSeenChat(now);
   }, []);
+
+  /** Opening the chat room clears the green dot without hiding anything in the bell list. */
+  const markChatRead = useCallback(() => {
+    const now = Date.now();
+    if (now - seenChatRef.current < 4000) return;
+    seenChatRef.current = now;
+    store.set("gr_seen_chat", String(now));
+    setSeenChat(now);
+  }, []);
+
+  /** "Clear all": wipes the member's own inbox and hides the broadcasts they have already seen. */
+  const clearNotices = useCallback(() => {
+    const now = Date.now();
+    store.set("gr_cleared", String(now));
+    setCleared(now);
+    markNoticesRead();
+    if (member?.id) remove(ref(fbDb(), `notifications/${member.id}`)).catch(() => {});
+  }, [member?.id, markNoticesRead]);
 
   const setPrefs = useCallback((p: Partial<Prefs>) => {
     setPrefsState((old) => {
@@ -254,7 +291,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     styleOf: (m) => mergeStyle(m.style, customs[m.id]),
     login, logout, enterOffline, leaveOffline, toast,
     promptSignIn: (r) => setPrompt(r ?? tr("هذه الميزة للأعضاء فقط.", "This feature is for members only.")),
-    dbBlocked, reportDbError, notices, markNoticesRead,
+    dbBlocked, reportDbError, notices, markNoticesRead, markChatRead, clearNotices, chatUnread,
   };
 
   return (
