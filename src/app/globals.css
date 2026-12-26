@@ -25,10 +25,15 @@ html.intro-pending body::after { content: ""; position: fixed; inset: 0; z-index
   radial-gradient(55% 30% at 75% 28%, rgba(0, 51, 255, .28), transparent 70%),
   linear-gradient(180deg, #030817, #07172d 70%, #030817); }
 .world-host, .world-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
-.world-veil { position: absolute; inset: 0; transition: background .8s; }
-.world-veil.ambient { background: rgba(3, 8, 23, .5); }
-.world-veil.home { background: linear-gradient(180deg, transparent 50%, rgba(3, 8, 23, .5)); }
-:root[data-theme="light"] .world-veil.ambient, :root[data-theme="light"] .world-veil.home, :root[data-theme="light"] .world-veil.gate { background: rgba(225, 242, 255, .68); }
+/* One solid veil whose opacity is the only animated property. Transitioning `background`
+   between a gradient and a colour cannot be interpolated, so the old rule made the whole
+   screen snap/flash every time the scene changed (e.g. opening the news page). */
+.world-veil { position: absolute; inset: 0; background: #030817; opacity: 0; transition: opacity .45s ease; }
+.world-veil.ambient { opacity: .5; }
+.world-veil.home { opacity: .34; }
+.world-veil.home::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(3, 8, 23, .55)); }
+:root[data-theme="light"] .world-veil { background: #e1f2ff; }
+:root[data-theme="light"] .world-veil.ambient, :root[data-theme="light"] .world-veil.home, :root[data-theme="light"] .world-veil.gate { opacity: .68; }
 
 .css-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .css-snow i { position: absolute; top: -10px; border-radius: 50%; background: #eaf7ff; box-shadow: 0 0 6px #9fe0ff; animation: fall linear infinite; }
@@ -37,7 +42,9 @@ html.intro-pending body::after { content: ""; position: fixed; inset: 0; z-index
 /* ---------- layout ---------- */
 .app { position: relative; z-index: 1; transition: opacity 1s; }
 .app-hidden { opacity: 0; }
-.page { max-width: 1600px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 76px) 16px calc(env(safe-area-inset-bottom) + 110px); animation: pageIn .5s ease both; }
+/* no fade on the page wrapper: fading the whole main from opacity 0 made every navigation
+   look like the screen blinked. Element-level animations (.fade-in) still run. */
+.page { max-width: 1600px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 76px) 16px calc(env(safe-area-inset-bottom) + 110px); }
 @keyframes pageIn { from { opacity: 0; } }
 @media (min-width: 900px) { .page { padding: 104px 32px 48px; } }
 
