@@ -84,6 +84,11 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       const r = box.getBoundingClientRect();
       return { w: r.width || innerWidth, h: r.height || innerHeight };
     };
+
+    // Where it parks (upper corner), how much room it has to float, and how far it swings.
+    // The margins are kept inside the box on purpose: if the swing were clipped by the edges the
+    // mascot would look frozen, which is exactly what used to happen on small chat panels.
+    const geom = { baseX: 0, baseY: 0, ampX: 0, ampY: 0, roomX: 0, roomY: 0 };
     const place = () => {
       const b = bounds();
       // the official artwork has wide transparent margins, so the box is generous and the
@@ -91,46 +96,65 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       state.size = loose ? clamp(Math.min(b.w, b.h) * 0.32, 120, 180) : clamp(Math.min(b.w, b.h) * 0.46, 126, 186);
       el.style.width = `${state.size}px`;
       el.style.height = `${state.size}px`;
+      const r = state.size / 2;
+      geom.roomX = Math.max(0, b.w - state.size - 10);
+      geom.roomY = Math.max(0, b.h - state.size - 10);
+      geom.ampX = loose ? Math.min(geom.roomX * 0.3, 70) : clamp(Math.min(geom.roomX * 0.3, 46), 8, 46);
+      geom.ampY = loose ? Math.min(geom.roomY * 0.28, 56) : clamp(Math.min(geom.roomY * 0.28, 30), 6, 30);
+      // the picture itself only fills the middle of its square, so the box may hang over the edge
+      // a little: no visible pixel is ever cut off.
+      const pad = state.size * 0.3;
+      if (loose) {
+        geom.baseX = pad + geom.roomX * 0.55;
+        geom.baseY = pad + geom.roomY * 0.5;
+      } else {
+        // tucked into the upper corner — offset by the swing itself so the float is never cut
+        // off by the panel edge (that clamping is what made it look frozen before)
+        geom.baseX = geom.ampX + state.size * 0.36;
+        geom.baseY = geom.ampY + state.size * 0.32;
+      }
+      geom.baseX = clamp(geom.baseX, pad, Math.max(pad, b.w - pad));
+      geom.baseY = clamp(geom.baseY, pad, Math.max(pad, b.h - pad));
       if (!state.ready) {
-        state.x = loose ? b.w * 0.72 : Math.min(b.w * 0.24, 140);
-        state.y = loose ? b.h * 0.6 : Math.min(b.h * 0.22, 165);
+        state.x = geom.baseX;
+        state.y = geom.baseY;
         state.ready = true;
       }
-      state.x = clamp(state.x, state.size / 2, b.w - state.size / 2);
-      state.y = clamp(state.y, state.size / 2, b.h - state.size / 2);
+      state.x = clamp(state.x, pad, Math.max(pad, b.w - pad));
+      state.y = clamp(state.y, pad, Math.max(pad, b.h - pad));
     };
 
     const tick = (t: number) => {
       const time = (t - t0) / 1000;
       const b = bounds();
       const r = state.size / 2;
+      const speed = loose ? 1 : 1.25;
       if (!state.drag) {
-        // A live anchor: it stays in its corner but keeps orbiting, breathing and turning.
-        const orbit = loose ? Math.min(b.w, b.h) * 0.2 : clamp(Math.min(b.w, b.h) * 0.07, 9, 22);
-        const fast = loose ? 0.16 : 0.9;
-        const ax = (loose ? b.w * 0.3 : Math.min(b.w * 0.24, 140)) + Math.sin(time * fast * 1.3) * orbit;
-        const ay = (loose ? b.h * 0.4 : Math.min(b.h * 0.22, 165)) + Math.cos(time * fast) * orbit * 0.9;
-        state.vx += (ax - state.x) * 0.02;
-        state.vy += (ay - state.y) * 0.02;
+        // The float itself: two slow waves that never stop, so it is always visibly alive.
+        const ax = geom.baseX + Math.sin(time * 0.62 * speed) * geom.ampX + Math.sin(time * 1.7 * speed) * geom.ampX * 0.12;
+        const ay = geom.baseY + Math.cos(time * 0.48 * speed) * geom.ampY + Math.sin(time * 1.35 * speed) * geom.ampY * 0.12;
+        state.vx += (ax - state.x) * 0.006;
+        state.vy += (ay - state.y) * 0.006;
         if (pointer.active) {
           const dx = state.x - pointer.x;
           const dy = state.y - pointer.y;
           const d = Math.hypot(dx, dy) || 1;
-          const R = 130;
-          if (d < R) { const f = (1 - d / R) * 2.4; state.vx += (dx / d) * f; state.vy += (dy / d) * f; }
+          const R = 150;
+          if (d < R) { const f = (1 - d / R) * 1.5; state.vx += (dx / d) * f; state.vy += (dy / d) * f; }
         }
-        state.vx *= 0.86;
-        state.vy *= 0.86;
+        state.vx *= 0.93;
+        state.vy *= 0.93;
         state.x += state.vx;
         state.y += state.vy;
       }
-      if (state.x < r) { state.x = r; state.vx = Math.abs(state.vx) * 0.5; }
-      if (state.x > b.w - r) { state.x = b.w - r; state.vx = -Math.abs(state.vx) * 0.5; }
-      if (state.y < r) { state.y = r; state.vy = Math.abs(state.vy) * 0.5; }
-      if (state.y > b.h - r) { state.y = b.h - r; state.vy = -Math.abs(state.vy) * 0.5; }
-      const tilt = Math.sin(time * (loose ? 0.9 : 1.6)) * (loose ? 7 : 5);
-      const breathe = 1 + Math.sin(time * (loose ? 1.1 : 2.1)) * 0.035;
-      el.style.transform = `translate3d(${state.x - r}px, ${state.y - r}px, 0) rotate(${tilt.toFixed(2)}deg) scale(${breathe.toFixed(3)})`;
+      const pad = state.size * 0.3;
+      if (state.x < pad) { state.x = pad; state.vx = Math.abs(state.vx) * 0.5; }
+      if (state.x > b.w - pad) { state.x = b.w - pad; state.vx = -Math.abs(state.vx) * 0.5; }
+      if (state.y < pad) { state.y = pad; state.vy = Math.abs(state.vy) * 0.5; }
+      if (state.y > b.h - pad) { state.y = b.h - pad; state.vy = -Math.abs(state.vy) * 0.5; }
+      const tilt = Math.sin(time * 1.15 * speed) * 6;
+      const breathe = 1 + Math.sin(time * 2.2 * speed) * 0.04;
+      el.style.transform = `translate3d(${(state.x - r).toFixed(2)}px, ${(state.y - r).toFixed(2)}px, 0) rotate(${tilt.toFixed(2)}deg) scale(${breathe.toFixed(3)})`;
       raf = requestAnimationFrame(tick);
     };
 
@@ -178,8 +202,19 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
         state.vx = clamp((z.x - a.x) / dt, -20, 20);
         state.vy = clamp((z.y - a.y) / dt, -20, 20);
       }
-      // a tap (not a drag) opens its card
-      if (state.moved < 8 && now - state.downAt < 520) setOpen((o) => !o);
+      // a tap (not a drag) makes it hop and opens its card, exactly like the demo file
+      if (state.moved < 8 && now - state.downAt < 520) {
+        state.vy = -9;
+        state.vx += (Math.random() - 0.5) * 4;
+        const node = body.current;
+        if (node) {
+          node.classList.remove("pulse");
+          void node.offsetWidth;
+          node.classList.add("pulse");
+          setTimeout(() => node.classList.remove("pulse"), 480);
+        }
+        setOpen((o) => !o);
+      }
       else {
         // dragging it out of the chat is the way to shoo it away
         const rect = box.getBoundingClientRect();
