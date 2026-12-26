@@ -11,6 +11,7 @@ import { compressImage } from "@/lib/image";
 import { MEMBERS, RANKS, SUPER_ID } from "@/lib/members";
 import { useNews, type News } from "@/lib/news";
 import { notify, type NoticeType } from "@/lib/notify";
+import { useStickers } from "@/lib/stickers";
 import { Image as ImageIcon, Lock, Megaphone, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 
 /** Runs a database write and reports success/failure. Rules enforce the real permissions. */
@@ -241,9 +242,36 @@ function GroupForm({ initial }: { initial: { aboutAr?: string; aboutEn?: string 
     </form>
   );
 }
+function StickerLibrary() {
+  const { tr } = useApp();
+  const act = useAction();
+  const { stickers, loading } = useStickers();
+  return (
+    <div className="glass panel mt-4">
+      <b className="mb-1 block">{tr("مكتبة الملصقات", "Sticker library")} ({stickers.length})</b>
+      <p className="muted mb-2 text-xs">{tr("أي عضو يرفع ملصقاً يصبح متاحاً للجميع. الحذف هنا يزيله من قائمة الجميع فوراً — الرسائل القديمة تحتفظ بنسختها.", "Any member can add a sticker for everyone. Deleting removes it from everyone's picker — old messages keep their copy.")}</p>
+      <div className="picker stickers">
+        {stickers.map((s) => (
+          <div key={s.id} className="sticker-tile">
+            <span className="sticker-use"><img src={s.image} alt="" /></span>
+            <button className="sticker-del" onClick={() => { if (confirm(tr("حذف الملصق؟", "Delete this sticker?"))) act(() => del(`stickers/${s.id}`)); }} aria-label={tr("حذف الملصق", "Delete sticker")}><Trash2 size={12} strokeWidth={2.8} /></button>
+          </div>
+        ))}
+      </div>
+      {loading && <p className="muted text-sm">…</p>}
+      {!loading && !stickers.length && <p className="muted text-sm">{tr("لا ملصقات بعد.", "No stickers yet.")}</p>}
+    </div>
+  );
+}
+
 function GroupContent() {
   const { data } = useValue<{ aboutAr?: string; aboutEn?: string }>("groupContent");
-  return data === undefined ? <div className="glass panel">…</div> : <GroupForm initial={data ?? {}} />;
+  return (
+    <>
+      {data === undefined ? <div className="glass panel">…</div> : <GroupForm initial={data ?? {}} />}
+      <StickerLibrary />
+    </>
+  );
 }
 
 function Notifications() {
