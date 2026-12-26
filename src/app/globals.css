@@ -19,7 +19,7 @@ html.intro-pending body::after { content: ""; position: fixed; inset: 0; z-index
 
 @layer components {
 /* ---------- world ---------- */
-.world { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.world { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: paint; isolation: isolate; }
 .world-bg { position: absolute; inset: 0; background:
   radial-gradient(60% 35% at 30% 18%, rgba(0, 168, 255, .25), transparent 70%),
   radial-gradient(55% 30% at 75% 28%, rgba(0, 51, 255, .28), transparent 70%),
@@ -52,6 +52,19 @@ html.intro-pending body::after { content: ""; position: fixed; inset: 0; z-index
   backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -10px 24px rgba(112,232,255,.04), 0 18px 45px rgba(0, 6, 22, .38); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .lg { background: #0d2444 !important; } :root[data-theme="light"] .glass, :root[data-theme="light"] .lg { background: #eaf6ff !important; } }
+/* Chrome on Android ghosts/tiles big backdrop blurs that sit over the animating WebGL canvas
+   (repeated text fragments across the header). Touch screens therefore get an opaque "glass"
+   instead of a live blur; desktop keeps the frosted look. */
+@media (hover: none), (max-width: 899px) {
+  .glass, .lg, .lg-group, .nav-capsule, .notices, .mcard-info { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .glass { background: linear-gradient(145deg, rgba(190, 230, 255, .10), transparent 45%), rgba(8, 25, 48, .93); }
+  .lg:not(.lg-primary):not(.lg-danger) { background: linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 48%, rgba(112,232,255,.08)), rgba(10, 28, 54, .93); }
+  .lg-group { background: rgba(8, 25, 48, .93); }
+  .mcard-info { background: rgba(3, 12, 30, .8); }
+  :root[data-theme="light"] .glass { background: linear-gradient(145deg, rgba(255,255,255,.6), transparent 45%), rgba(240, 249, 255, .95); }
+  :root[data-theme="light"] .lg:not(.lg-primary):not(.lg-danger) { background: linear-gradient(160deg, rgba(255,255,255,.9), rgba(255,255,255,.5)), rgba(236, 246, 255, .95); }
+  :root[data-theme="light"] .lg-group { background: rgba(240, 249, 255, .95); }
+}
 .muted { color: var(--muted); }
 .error { color: #ff8a94; font-size: .875rem; }
 .chrome-text { background: linear-gradient(180deg, #fff 10%, #c8d8e8 40%, #6f89a8 52%, #f2faff 68%, #70e8ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 10px rgba(0,168,255,.45)); }
