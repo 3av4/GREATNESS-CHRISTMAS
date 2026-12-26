@@ -56,6 +56,21 @@ pages reference exists, so nothing renders as a broken link.
 - Images uploaded from the admin/chat composer keep their transparency (`src/lib/image.ts` encodes
   WebP with alpha, with a PNG fallback).
 
+## Shared stickers
+The sticker button in the chat composer opens a real image-sticker library (it used to be a list of
+emoji).
+
+- Any signed-in member can upload one (`+` tile in the panel) — it is stored in
+  `stickers/{pushId}` as a small WebP data URL (~320 px, max 120 000 chars) and **everyone** can
+  send it, forever.
+- The uploader, the owner and the super admin can delete a sticker (the red ✕ on the tile, or
+  **Admin → محتوى المجموعة → مكتبة الملصقات**). Deleting removes it from everyone's picker;
+  messages already sent keep their own copy of the image.
+- Messages store the image inline (`Message.sticker`), so old emoji stickers still render as text.
+- Guard: the `stickers` rule allows a create only with `memberId` matching the writer's account and
+  a `data:image/…` payload ≤ 120 000 chars; deletes are limited to the uploader, `m_abd1` and
+  `m_hassan`. **Publish `database.rules.json`** or uploads/deletes are rejected.
+
 ## Member card backgrounds (BETA 3.8)
 Every member can put their own picture behind their card.
 

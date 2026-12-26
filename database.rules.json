@@ -175,6 +175,12 @@
       ".read": true,
       ".write": "(auth != null && auth.token.email === 'm_abd1@greatness-members.app')"
     },
+    "stickers": {
+      ".read": true,
+      "$sid": {
+        ".write": "auth != null && (newData.exists() ? (newData.child('image').isString() && newData.child('image').val().length <= 120000 && newData.child('image').val().beginsWith('data:image/') && newData.child('memberId').isString() && auth.token.email === newData.child('memberId').val() + '@greatness-members.app' && !root.child('mutes').child(auth.uid).exists()) : (auth.token.email === data.child('memberId').val() + '@greatness-members.app' || auth.token.email === 'm_abd1@greatness-members.app' || auth.token.email === 'm_hassan@greatness-members.app'))"
+      }
+    },
     "comments": {
       ".read": true,
       "$n": {

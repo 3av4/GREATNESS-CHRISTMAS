@@ -4,9 +4,10 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import { onDisconnect, push, ref, remove, serverTimestamp, set, update } from "firebase/database";
 import { ensureAuth, fbDb } from "@/lib/firebase";
 import { entries, useValue } from "@/lib/hooks";
-import { compressImage } from "@/lib/image";
+import { compressImage, compressPhoto } from "@/lib/image";
 import { MEMBERS, memberById, type Member } from "@/lib/members";
 import { notify } from "@/lib/notify";
+import { MAX_STICKER_CHARS, STICKER_MAX_PX, isStickerImage, useStickers } from "@/lib/stickers";
 import { useApp } from "@/components/AppProvider";
 import { Check, CheckCheck, ImagePlus, Lock, Menu, Pencil, Pin, PinOff, Reply, Search, Send, Smile, Sticker, Trash2, VolumeX, X } from "lucide-react";
 
@@ -18,7 +19,6 @@ export type Message = {
 export type Room = { kind: "channel"; id: string; title: string; locked?: boolean } | { kind: "dm"; pair: string; other: Member; title: string };
 
 const EMOJI = "😀 😂 🤣 😊 😍 😎 🤔 😭 😡 🥶 🤝 👏 🙏 💪 👀 🔥 ❄️ ⚡ 👑 💎 ⭐ 🌙 ❤️ 💙 💔 ✅ ❌ 🎉 🎤 🎮 ⚽ 🕊️".split(" ");
-const STICKERS = ["❄️", "👑", "⛄", "🐺", "🦅", "🐧", "🌌", "🔥", "🫡", "🗿", "💀", "🎅"];
 const QUICK = ["❄️", "❤️", "😂", "🔥", "👑", "👍"];
 export const handleOf = (m: Member) => m.nick.split(" / ")[0];
 const HANDLES = new RegExp(`(@(?:${MEMBERS.map(handleOf).join("|")}))`, "g");
@@ -39,6 +39,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
   const { data: typing } = useValue<Record<string, { name: string; at: number }>>(ready ? typingPath : null);
   const { data: reads } = useValue<Record<string, number | { name: string; at: number }>>(ready ? readsPath : null);
   const { data: mutes } = useValue<Record<string, unknown>>(user ? "mutes" : null);
+  const { stickers } = useStickers();
   const messages = useMemo(() => (entries<Omit<Message, "id">>(data) as Message[]).sort((a, b) => a.createdAt - b.createdAt), [data]);
 
   const [text, setText] = useState("");
@@ -125,7 +126,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
         const msg = {
           uid: u.uid, memberId: member?.id ?? null, name: displayName,
           text: extra.sticker || extra.image ? null : body.slice(0, 2000),
-          replyTo: reply ? { id: reply.id, name: reply.name, text: (reply.text ?? reply.sticker ?? tr("صورة", "image")).slice(0, 90) } : null,
+          replyTo: reply ? { id: reply.id, name: reply.name, text: previewOf(reply).slice(0, 90) } : null,
           createdAt: serverTimestamp(), ...extra,
         };
         const target = push(ref(fbDb(), msgPath));
@@ -135,7 +136,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
         remove(ref(fbDb(), `${typingPath}/${u.uid}`)).catch(() => {});
         lastTyping.current = 0;
         if (member) {
-          const preview = extra.sticker ?? (extra.image ? tr("صورة", "image") : body);
+          const preview = extra.sticker ? (isStickerImage(extra.sticker) ? tr("ملصق", "Sticker") : extra.sticker) : extra.image ? tr("صورة", "image") : body;
           if (room.kind === "dm") notify([room.other.id], "dm", member.nick, preview, `/chat?dm=${member.id}`);
           else {
             const url = `/chat?c=${room.id}`;
@@ -163,6 +164,26 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
       }
     } catch (e) { fail(e); }
     setActive(null);
+  };
+
+  // ---------- shared sticker library ----------
+  const uploadSticker = async (file: File) => {
+    if (!member) return promptSignIn(tr("رفع الملصقات متاح للأعضاء.", "Uploading stickers is for members."));
+    if (mode === "offline") return toast(tr("وضع القراءة فقط.", "Read-only mode."));
+    try {
+      const image = await compressPhoto(file, STICKER_MAX_PX, MAX_STICKER_CHARS - 2000);
+      await set(push(ref(fbDb(), "stickers")), { image, memberId: member.id, createdAt: serverTimestamp() });
+      toast(tr("أُضيف الملصق وصار متاحاً للجميع.", "Sticker added — available to everyone."));
+    } catch (e) {
+      fail(e);
+      toast(tr("تعذّر رفع الملصق. جرّب صورة أخرى أو تأكد من نشر القواعد.", "Could not upload the sticker. Try another image or publish the rules."));
+    }
+  };
+  // staff can remove any sticker, a member can remove their own
+  const canEditSticker = (s: { memberId?: string }) => isStaff || (!!member && s.memberId === member.id);
+  const removeSticker = async (id: string) => {
+    if (!confirm(tr("حذف هذا الملصق من قائمة الجميع؟", "Remove this sticker for everyone?"))) return;
+    try { await remove(ref(fbDb(), `stickers/${id}`)); toast(tr("حُذف الملصق.", "Sticker removed.")); } catch (e) { fail(e); }
   };
 
   const canModerate = (m: Message) => room.kind === "channel" && isStaff && !(isOwnerRole && m.memberId === "m_abd1");
@@ -200,6 +221,9 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
       </>
     );
   };
+  // short description of a message for previews — never the raw base64 of a sticker or photo
+  const previewOf = (m: { text?: string | null; sticker?: string | null; image?: string | null }) =>
+    m.text ?? (m.sticker ? (isStickerImage(m.sticker) ? tr("ملصق", "Sticker") : m.sticker) : tr("صورة", "image"));
   const fmt = (t: number) => new Date(t).toLocaleTimeString(lang === "ar" ? "ar" : "en", { hour: "2-digit", minute: "2-digit" });
 
   return (
@@ -212,7 +236,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
       </header>
       {pinned.length > 0 && search === null && (
         <button className="truncate border-b border-[var(--line)] px-3 py-1 text-start text-xs" onClick={() => document.getElementById(`m-${pinned[pinned.length - 1].id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>
-          <Pin size={12} strokeWidth={2.4} className="ic-inline" />({pinned.length}) {pinned[pinned.length - 1].name}: {pinned[pinned.length - 1].text ?? tr("صورة", "image")}
+          <Pin size={12} strokeWidth={2.4} className="ic-inline" />({pinned.length}) {pinned[pinned.length - 1].name}: {previewOf(pinned[pinned.length - 1])}
         </button>
       )}
       <div
@@ -238,7 +262,9 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
               </div>
               {m.replyTo && <div className="muted mb-1 border-s-2 border-[var(--cyan)] ps-2 text-xs">{m.replyTo.name}: {m.replyTo.text}</div>}
               {m.text && <div className="whitespace-pre-wrap" dir="auto"><RichText text={m.text} /></div>}
-              {m.sticker && <div className="sticker">{m.sticker}</div>}
+              {m.sticker && (isStickerImage(m.sticker)
+                ? <img className="msg-sticker" src={m.sticker} alt={tr("ملصق", "Sticker")} />
+                : <div className="sticker">{m.sticker}</div>)}
               {m.image?.startsWith("data:image/") && <img className="shared" src={m.image} alt={tr("صورة مشاركة", "Shared image")} />}
               {m.reactions && (
                 <div className="mt-1 flex flex-wrap gap-1">
@@ -269,7 +295,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
         <div className="composer">
           {(reply || editing) && (
             <div className="mb-1 flex items-center gap-2 text-xs">
-              <span className="flex flex-1 items-center gap-1 truncate">{editing ? <><Pencil size={14} strokeWidth={2.2} />{tr("تعديل الرسالة", "Editing message")}</> : <><Reply size={14} strokeWidth={2.2} />{reply!.name}: {reply!.text ?? tr("صورة", "image")}</>}</span>
+              <span className="flex flex-1 items-center gap-1 truncate">{editing ? <><Pencil size={14} strokeWidth={2.2} />{tr("تعديل الرسالة", "Editing message")}</> : <><Reply size={14} strokeWidth={2.2} />{reply!.name}: {previewOf(reply!)}</>}</span>
               <button className="lg lg-sm lg-round" onClick={() => { setReply(null); if (editing) setText(""); setEditing(null); }}><X /></button>
             </div>
           )}
@@ -279,7 +305,38 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
             </div>
           )}
           {panel === "emoji" && <div className="picker">{EMOJI.map((e) => <button key={e} onClick={() => setText(text + e)}>{e}</button>)}</div>}
-          {panel === "sticker" && <div className="picker !text-4xl">{STICKERS.map((s) => <button key={s} onClick={() => send({ sticker: s })}>{s}</button>)}</div>}
+          {panel === "sticker" && (
+            <div className="picker stickers">
+              {stickers.map((s) => (
+                <div key={s.id} className="sticker-tile">
+                  <button className="sticker-use" onClick={() => send({ sticker: s.image })} aria-label={tr("إرسال الملصق", "Send sticker")}>
+                    <img src={s.image} alt="" />
+                  </button>
+                  {canEditSticker(s) && (
+                    <button className="sticker-del" onClick={() => removeSticker(s.id)} aria-label={tr("حذف الملصق", "Delete sticker")}>
+                      <Trash2 size={12} strokeWidth={2.8} />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {member ? (
+                <label className="sticker-tile add" aria-label={tr("رفع ملصق", "Upload sticker")} title={tr("رفع ملصق جديد", "Upload a new sticker")}>
+                  <ImagePlus />
+                  <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
+                    const input = e.currentTarget;
+                    const file = input.files?.[0];
+                    input.value = "";
+                    if (file) await uploadSticker(file);
+                  }} />
+                </label>
+              ) : (
+                <button className="sticker-tile add" onClick={() => promptSignIn(tr("رفع الملصقات متاح للأعضاء.", "Uploading stickers is for members."))} aria-label={tr("رفع ملصق", "Upload sticker")}>
+                  <ImagePlus />
+                </button>
+              )}
+              {!stickers.length && <p className="muted col-span-full py-2 text-xs">{tr("لا ملصقات بعد — ارفع أول ملصق ليستخدمه الجميع.", "No stickers yet — upload the first one for everyone.")}</p>}
+            </div>
+          )}
           <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); send(); }}>
             <button type="button" className="lg lg-round" onClick={() => setPanel(panel === "emoji" ? null : "emoji")} aria-label="Emoji"><Smile /></button>
             <button type="button" className="lg lg-round" onClick={() => setPanel(panel === "sticker" ? null : "sticker")} aria-label={tr("ملصقات", "Stickers")}><Sticker /></button>
