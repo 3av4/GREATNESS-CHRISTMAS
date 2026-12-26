@@ -80,10 +80,19 @@ a message leaderboard. The page is `/streak`, labelled **الترتيب** in the
   **أعلى الستريك / Top Streaks** cards (both members' photos + full names + a lit stage between
   them), channel streaks, the group tier, and an animated leaderboard whose bars grow and whose
   numbers count up (`useCountUp` / `boardIn` / `barShine` in `globals.css`).
+- **Podium colours**: the ranking is a real podium — **1st gold, 2nd silver, 3rd bronze**. The top
+  three cards in **أعلى الستريك** (`.top-pair[data-rank]`) and the top three rows of the messages
+  board (`.board-row[data-top]`) take the matching metal, and each leader carries a
+  `RankBadge` (`src/components/streak/RankBadge.tsx`): a metal pill with a crown/medal icon, the
+  label of the category and the place number. The same badge is rendered on the member's own
+  profile (`/members/[id]`), so a #1 member shows a **gold emblem** for every category he leads;
+  0-message members and pairs with `days = 0` never get one. The place itself comes from
+  `src/lib/rank.ts` (`useRankings()` → `messagePlace`, `streakPlace`, `podium()`).
 - **The mascot** (`src/components/streak/StreakMascot.tsx`) lives inside every chat that has a streak
   (DMs and channels). It is pinned to the **upper corner** of the chat and is *never still*: the same
-  float as the reference `index.html` demo — a ±46 px / ±30 px two-wave drift (≈10 s loop), a ±6°
-  tilt, a 4 % breathing scale, cursor dodging, drag & throw — all driven by `requestAnimationFrame`.
+  float as the reference `index.html` demo — a ±30 px / ±20 px two-wave drift (≈10 s loop, looser
+  when hit), a ±3.5° tilt, a 2 % breathing scale, cursor dodging, drag & throw — all driven by
+  `requestAnimationFrame`.
   The anchor is offset by the swing amplitude and clamped with a 0.3·size pad instead of the box
   radius, because clamping against the box edge used to flatten the float into a frozen sticker on
   small chat panels. A tap makes it hop (vy = -9) and pulse, and opens its card. It speaks a rotating
