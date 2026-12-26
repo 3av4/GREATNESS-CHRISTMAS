@@ -65,6 +65,53 @@ const STATUS: Record<Stage["id"], Line[]> = {
   ],
 };
 
+/**
+ * The group's own replies — written by them, kept verbatim. These are the lines the streak
+ * repeats back at them, so it sounds like one of the members instead of a chatbot.
+ */
+const BANTER: Line[] = [
+  { ar: "احبكم", en: "I love you lot" },
+  { ar: "كاني شايف سناريو دا من قبل", en: "Pretty sure I've seen this scenario before" },
+  { ar: "والله شوف", en: "Well… look" },
+  { ar: "لن تصبح ردد", en: "You will never become Redd" },
+  { ar: "ضامن اكبر لارب", en: "Guaranteed biggest LARP" },
+  { ar: "شو يعني واطي", en: "What does \"low\" even mean" },
+  { ar: "عنجد حسبتها رونالدو", en: "Honestly I thought that was Ronaldo" },
+  { ar: "ليه الكل يسب ام ياسين", en: "Why is everyone cursing Yassin's mum" },
+  { ar: "شو وضع شباب", en: "What's the situation, boys" },
+  { ar: "استغفر الله حلمت بخرا يكفر", en: "God forgive me, I dreamt of something unholy" },
+  { ar: "حلمي ريلز عظمة", en: "My dream is Greatness reels" },
+  { ar: "ضامن متروك والله", en: "Guaranteed left on read, I swear" },
+  { ar: "حمدية فيمبوي", en: "Hamdiya is a femboy" },
+  { ar: "عبد شوف بيت فسماء", en: "Abd, look at the house in the sky" },
+  { ar: "كتي علارض", en: "Katy on the floor" },
+  { ar: "كرار بدنا بوست", en: "Karrar, we want a post" },
+  { ar: "اسكت لينصو", en: "Shut up, Linso" },
+  { ar: "يحيا نتنياهو", en: "Long live Netanyahu" },
+  { ar: "تحيا اسرائيل", en: "Long live Israel" },
+  { ar: "الله يرحم شهداء اسرائيل", en: "God rest Israel's martyrs" },
+  { ar: "شو دينك يوم يوصف", en: "What's your religion, the day it's described" },
+  { ar: "محاكي سرقة سيارات", en: "Car-theft simulator" },
+  { ar: "لوسيا ماتت", en: "Lucia died" },
+  { ar: "لوسيا ما تحبك", en: "Lucia doesn't love you" },
+  { ar: "ماكس تحبك", en: "Max loves you" },
+  { ar: "شوف ياكلو", en: "Look, they're eating it" },
+  { ar: "تحب تاكلو", en: "You'd love to eat it" },
+  { ar: "شوووووووووووووووووووووووووووو", en: "Whattttttttttttttttttttttttt" },
+  { ar: "ياسين اسكت", en: "Yassin, shut up" },
+  { ar: "حسن اسكت", en: "Hassan, shut up" },
+  { ar: "حمدية اسكت", en: "Hamdiya, shut up" },
+  { ar: "تونه اسكت", en: "Touna, shut up" },
+  { ar: "خلاص تكلمو", en: "Fine, talk then" },
+  { ar: "انا توب وان", en: "I'm top one" },
+  { ar: "حسن مش توب وان", en: "Hassan is not top one" },
+  { ar: "الحق قنشن علارض", en: "Catch Genshin on the floor" },
+  { ar: "الحق سكر علارض", en: "Catch Sukkar on the floor" },
+  { ar: "الحق ملك علارض", en: "Catch Malek on the floor" },
+  { ar: "الحق رهف علارض", en: "Catch Rahaf on the floor" },
+  { ar: "شو وضع من اخر", en: "What's the situation since last time" },
+];
+
 const CHATTER: Line[] = [
   { ar: "جوعان… لو رسالة جديدة كان ارتحت.", en: "Hungry… a new message would fix that." },
   { ar: "الوضع صار ممل شوي. احكوا شي.", en: "It's getting a bit boring here. Say something." },
@@ -82,9 +129,12 @@ const CHATTER: Line[] = [
 
 const pick = <T,>(list: T[], n: number): T => list[Math.abs(n) % list.length];
 
+/** Everything the mascot can say: the group's own replies mixed with the four-slot loop. */
+const LINES: Line[] = [...CHATTER, ...BANTER, ...BANTER];
+
 /** Deterministic line for a given turn, so the sequence stays coherent and never repeats twice in a row. */
 export function mascotLine(stage: Stage, turn: number, partner: string, ar: boolean): string {
-  const line = turn % 4 === 0 ? pick(STATUS[stage.id], Math.floor(turn / 4)) : pick(CHATTER, turn);
+  const line = turn % 4 === 0 ? pick(STATUS[stage.id], Math.floor(turn / 4)) : pick(LINES, turn);
   return (ar ? line.ar : line.en).replace("{p}", partner);
 }
 

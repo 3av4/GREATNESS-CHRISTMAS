@@ -390,15 +390,20 @@ textarea.field { resize: vertical; }
 .mascot-glow.stage-blaze { background: radial-gradient(circle, #7fd4ff, transparent 70%); }
 .mascot-glow.stage-frostfire { background: radial-gradient(circle, #9fe6ff, transparent 70%); }
 .mascot-glow.stage-eternal { background: radial-gradient(circle, #c8f2ff, transparent 70%); }
-.mascot-bubble { position: absolute; bottom: calc(100% + 2px); inset-inline-start: 0; width: max-content; max-width: 210px; padding: 8px 12px; border-radius: 16px; font-size: .78rem; line-height: 1.5;
+/* the bubble sits beside the flame and wraps inside its own frame — never outside the panel */
+.mascot-bubble { position: absolute; top: calc(100% - 14px); left: 50%; translate: -50% 0; width: max-content;
+  max-width: min(240px, 60vw); padding: 8px 12px; border-radius: 16px; font-size: .78rem; line-height: 1.55;
+  text-align: start; white-space: normal; overflow-wrap: anywhere; word-break: break-word;
   background: rgba(4, 14, 30, .94); border: 1px solid var(--line); box-shadow: 0 12px 26px rgba(0, 0, 0, .45); animation: pageIn .3s; }
+.mascot-layer.loose .mascot-bubble { max-width: min(230px, 56vw); }
 .mascot-modal-back { position: fixed; inset: 0; z-index: 130; display: grid; place-items: center; padding: 18px; background: rgba(2, 6, 18, .6); pointer-events: auto; animation: pageIn .22s; }
 .mascot-modal { position: relative; width: min(360px, 92vw); padding: 18px; text-align: center; }
 .mascot-modal-art { width: 132px; height: 132px; margin: 0 auto 4px; display: block; filter: drop-shadow(0 0 20px rgba(0, 168, 255, .5)); }
 .mascot-x { position: absolute; top: 8px; inset-inline-end: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: rgba(8, 26, 50, .8); color: var(--text); cursor: pointer; }
 .mascot-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .mascot-stats div { padding: 8px; border-radius: 14px; background: rgba(112, 232, 255, .08); border: 1px solid var(--line); }
-.mascot-stats b { display: block; font-size: 1.1rem; }
+.mascot-stats b { display: block; font-size: 1.1rem; overflow-wrap: anywhere; word-break: break-word; }
+.mascot-modal h3, .mascot-modal p { overflow-wrap: anywhere; word-break: break-word; }
 .mascot-stats span { font-size: .68rem; color: var(--muted); }
 :root[data-motion="off"] .streak-card .art { animation: none; }
 
