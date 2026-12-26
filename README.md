@@ -160,8 +160,17 @@ Every member can put their own picture behind their card.
 - `memberCustom` is world-readable, so every visitor sees all card backgrounds.
 - Size limit is 200 000 characters (`MAX_BACKGROUND_CHARS` in `src/lib/members.ts`); the same limit
   is enforced by the `memberCustom/$mid/background` rule.
-- Quality is kept high on purpose: `compressPhoto()` in `src/lib/image.ts` lowers the WebP quality
-  (0.94 → 0.74) *before* it ever shrinks the resolution, so the photo keeps its detail.
+- Quality is kept high on purpose: `compressPhoto()` in `src/lib/image.ts` lowers the quality
+  (0.94 → 0.6) *before* it ever shrinks the resolution, so the photo keeps its detail.
+- **iPhone / iPad**: `src/lib/image.ts` is written for iOS on purpose. `createImageBitmap()` is
+  optional (Safari < 15 has none, and the `File` overload is flaky) and falls back to an `<img>`
+  with an object URL, which iOS also uses to decode **HEIC** camera-roll photos. Safari **cannot
+  encode WebP** — `canvas.toDataURL("image/webp")` quietly returns a PNG — so the encoder is
+  feature-detected once (`canEncodeWebp()`) and the pipeline then uses **JPEG** for opaque photos
+  and **PNG** only when the picture really has an alpha channel (`hasAlpha()`). Before that fix,
+  iPhones ended every upload in `too-large`: they could not send a picture or set a card
+  background at all. Each attempt also frees its canvas (`width = height = 0`) so iOS does not
+  kill the tab on a 12 MP photo.
 - **Publish the updated rules** (`Realtime Database → Rules → paste database.rules.json`) or the
   background write will be rejected — that rule is what allows the new `background` field.
 - The image is displayed at full opacity (no fading/blur); `.mcard-scrim` in `globals.css` only
