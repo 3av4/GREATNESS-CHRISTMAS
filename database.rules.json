@@ -26,7 +26,7 @@
           ".validate": "newData.val().matches(/^(neon|gold|segmented|double|corner)$/)"
         },
         "background": {
-          ".validate": "newData.isString() && newData.val().length <= 90000 && newData.val().beginsWith('data:image/')"
+          ".validate": "newData.isString() && newData.val().length <= 200000 && newData.val().beginsWith('data:image/')"
         },
         "emblems": {
           "0": {

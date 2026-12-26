@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ref, remove, set } from "firebase/database";
 import { fbDb } from "@/lib/firebase";
 import { BACKGROUND_MAX_PX, EMBLEMS, FRAMES, MAX_BACKGROUND_CHARS, type CardStyle } from "@/lib/members";
-import { compressImage } from "@/lib/image";
+import { compressPhoto } from "@/lib/image";
 import { useApp } from "./AppProvider";
 import { CardFace, cardVars } from "./MemberCard";
 
@@ -70,9 +70,9 @@ export default function Customizer() {
                   input.value = "";
                   if (!file) return;
                   try {
-                    const background = await compressImage(file, BACKGROUND_MAX_PX, MAX_BACKGROUND_CHARS - 2000);
+                    const background = await compressPhoto(file, BACKGROUND_MAX_PX, MAX_BACKGROUND_CHARS - 2000);
                     setDraft((d) => (d ? { ...d, background } : d));
-                    toast(tr("الصورة جاهزة — اضغط «حفظ» لتظهر للجميع.", "Image ready — press Save to show it to everyone."));
+                    toast(tr("الصورة جاهزة بجودة عالية — اضغط «حفظ» لتظهر للجميع.", "High-quality image ready — press Save to show it to everyone."));
                   } catch {
                     toast(tr("تعذّر تجهيز الصورة. جرّب صورة أصغر.", "Could not process the image. Try a smaller one."));
                   }

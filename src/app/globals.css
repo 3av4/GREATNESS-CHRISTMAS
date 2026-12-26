@@ -156,13 +156,17 @@ textarea.field { resize: vertical; }
 .mcard:hover { transform: perspective(900px) translateY(-8px) rotateX(var(--rx)) rotateY(var(--ry)); box-shadow: 0 24px 50px rgba(0,0,0,.5), 0 0 42px color-mix(in srgb, var(--bc) 60%, transparent); }
 .mcard-inner { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: radial-gradient(120% 80% at var(--mx) var(--my), color-mix(in srgb, var(--bc) 30%, transparent), transparent 55%), linear-gradient(165deg, var(--cc), #030817 92%); }
 /* member's own background image (uploaded from the customizer) */
-.mcard-bg { position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; opacity: .62; transform: scale(1.02); }
+/* shown at full strength so the photo keeps all of its detail — no fading, no blur */
+.mcard-bg { position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; opacity: 1; transform: scale(1.005); backface-visibility: hidden; }
+/* only what is needed for readability: a whisper at the top for the emblems and a dark band
+   behind the info panel — everything in between stays untouched so the photo reads clearly */
 .mcard-scrim { position: absolute; inset: 0; pointer-events: none; background:
-  linear-gradient(180deg, rgba(3,8,23,.15) 0%, rgba(3,8,23,.35) 45%, rgba(3,8,23,.88) 100%),
-  radial-gradient(120% 70% at 50% 0%, transparent 40%, rgba(3,8,23,.55) 100%); }
+  linear-gradient(180deg, rgba(3,8,23,.34) 0%, rgba(3,8,23,.04) 18%, rgba(3,8,23,0) 42%, rgba(3,8,23,.42) 74%, rgba(3,8,23,.88) 100%); }
 .mcard-portrait { position: absolute; left: 0; right: 0; top: 6%; height: 68%; display: flex; justify-content: center; }
 /* soft halo behind the portrait so dark skins stay readable on dark cards */
 .mcard-portrait::before { content: ""; position: absolute; inset: 8% 14% 4%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--bc) 45%, transparent), transparent 72%); filter: blur(7px); }
+/* with a photo behind it the accent halo would wash the picture out — keep it subtle */
+.mcard-inner.has-bg .mcard-portrait::before { opacity: .35; }
 .mcard-portrait > * { position: relative; }
 /* square box centred in the card: the full artwork is contained; only its transparent margin can pass the edges */
 .portrait { height: 100%; aspect-ratio: 1; flex: none; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0, 4, 14, .55)); }
@@ -171,7 +175,7 @@ textarea.field { resize: vertical; }
 .portrait-ph { position: relative; height: 100%; aspect-ratio: 1; flex: none; display: grid; place-items: center; filter: drop-shadow(0 10px 18px rgba(0, 4, 14, .5)); }
 .portrait-ph img { width: 88%; opacity: .5; }
 .portrait-ph b { position: absolute; font-size: 3.4rem; font-weight: 900; line-height: 1; color: #f2faff; text-shadow: 0 0 22px color-mix(in srgb, var(--bc, #70e8ff) 90%, transparent), 0 0 4px rgba(0, 10, 24, .8); }
-.mcard-info { position: absolute; inset-inline: 10px; bottom: 10px; padding: 10px 12px; border-radius: 18px; background: rgba(3, 12, 30, .55); border: 1px solid rgba(220,240,255,.18); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); text-align: center; }
+.mcard-info { position: absolute; inset-inline: 10px; bottom: 10px; padding: 10px 12px; border-radius: 18px; background: rgba(3, 12, 30, .62); border: 1px solid rgba(220,240,255,.18); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); text-align: center; }
 .mcard-name { font-weight: 900; font-size: 1.3rem; text-shadow: 0 0 14px currentColor; }
 .rank { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .66rem; font-weight: 900; color: #fff; letter-spacing: .05em; }
 .sweep { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.2) 50%, transparent 60%); transform: translateX(-130%); }
