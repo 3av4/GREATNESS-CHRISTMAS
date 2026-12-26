@@ -155,6 +155,11 @@ textarea.field { resize: vertical; }
   transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .5s var(--spring), box-shadow .35s; box-shadow: 0 14px 34px rgba(0,0,0,.45), 0 0 18px color-mix(in srgb, var(--bc) 25%, transparent); }
 .mcard:hover { transform: perspective(900px) translateY(-8px) rotateX(var(--rx)) rotateY(var(--ry)); box-shadow: 0 24px 50px rgba(0,0,0,.5), 0 0 42px color-mix(in srgb, var(--bc) 60%, transparent); }
 .mcard-inner { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: radial-gradient(120% 80% at var(--mx) var(--my), color-mix(in srgb, var(--bc) 30%, transparent), transparent 55%), linear-gradient(165deg, var(--cc), #030817 92%); }
+/* member's own background image (uploaded from the customizer) */
+.mcard-bg { position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; opacity: .62; transform: scale(1.02); }
+.mcard-scrim { position: absolute; inset: 0; pointer-events: none; background:
+  linear-gradient(180deg, rgba(3,8,23,.15) 0%, rgba(3,8,23,.35) 45%, rgba(3,8,23,.88) 100%),
+  radial-gradient(120% 70% at 50% 0%, transparent 40%, rgba(3,8,23,.55) 100%); }
 .mcard-portrait { position: absolute; left: 0; right: 0; top: 6%; height: 68%; display: flex; justify-content: center; }
 /* soft halo behind the portrait so dark skins stay readable on dark cards */
 .mcard-portrait::before { content: ""; position: absolute; inset: 8% 14% 4%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--bc) 45%, transparent), transparent 72%); filter: blur(7px); }

@@ -33,6 +33,12 @@ export function CardFace({ member, style, transition }: { member: Member; style:
   return (
     <>
       <div className="mcard-inner">
+        {style.background && (
+          <>
+            <span className="mcard-bg" style={{ backgroundImage: `url("${style.background}")` }} />
+            <span className="mcard-scrim" />
+          </>
+        )}
         <Snow count={9} />
         <div className="mcard-portrait"><Portrait member={member} transition={transition} /></div>
         <span className="sweep" />

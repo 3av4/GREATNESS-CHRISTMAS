@@ -56,6 +56,20 @@ pages reference exists, so nothing renders as a broken link.
 - Images uploaded from the admin/chat composer keep their transparency (`src/lib/image.ts` encodes
   WebP with alpha, with a PNG fallback).
 
+## Member card backgrounds (BETA 3.8)
+Every member can put their own picture behind their card.
+
+- Upload / change / remove it from **Account → تخصيص بطاقتي → خلفية البطاقة** (or from your own
+  profile page). The image is downscaled to 720 px and stored as a WebP data URL inside
+  `memberCustom/{id}/background`, so it stays saved on the server forever until the member
+  removes it (`إزالة الخلفية` + `حفظ`) — no re-upload needed after reloads or updates.
+- `memberCustom` is world-readable, so every visitor sees all card backgrounds.
+- Size limit is 90 000 characters (`MAX_BACKGROUND_CHARS` in `src/lib/members.ts`); the same limit
+  is enforced by the `memberCustom/$mid/background` rule.
+- **Publish the updated rules** (`Realtime Database → Rules → paste database.rules.json`) or the
+  background write will be rejected — that rule is what allows the new `background` field.
+- A soft scrim is drawn over the image (`.mcard-scrim` in `globals.css`) so names stay readable.
+
 ## Notes
 - Local testing: run the Auth (9099) and Database (9000) emulators, then build with `NEXT_PUBLIC_FIREBASE_EMULATOR=1`.
 - If you replace `star.webp` or the background, bump `CACHE` in `public/sw.js` so installed clients
