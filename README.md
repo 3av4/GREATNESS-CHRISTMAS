@@ -62,13 +62,17 @@ a message leaderboard. The page is `/streak`, labelled **الترتيب** in the
 
 - **Stage artwork** lives in `public/streak/` (`01_spark` → `05_eternal`). The files are the official
   uploads, only re-encoded **losslessly** (pixel-identical, 5.3 MB → 0.45 MB).
-- **The artwork itself is animated** (`src/components/streak/StageArt.tsx` + `.stage-art` in
-  `globals.css`) without touching a single pixel of the file: a masked copy of the flame flickers
-  (`flameFlicker`, irregular 1.15 s loop with brightness/saturation/stretch), a conic highlight
-  travels inside an elliptical mask that follows the ring so the disc reads as **spinning**
-  (`discTurn`, 11 s), and up to three sparks orbit the flame on elliptical paths in both directions
-  (`orbitA`/`orbitB`). The flame mask sits at `50% 49%` (ellipse `28% × 23%`) and the ring band at
-  `50% 52%` (`44% × 19%`) — measured from the artwork's own alpha bounding boxes.
+- **The streak is drawn from scratch** in `src/components/streak/StageArt.tsx` (vector, no bitmap):
+  a flame built from one body, two side tongues (two more from stage 4), a hot core and a white
+  heart, plus a blurred aura. Every piece animates on its own rhythm (`flameBody`, `flameCore`,
+  `flameHeart`, `tongueL/R`, `auraBreathe`, `airPulse`), so the fire burns instead of a picture
+  being shaken.
+- **The rings really orbit**: each ring is a thin annulus (`conic-gradient` + radial mask) carrying
+  a comet head, laid flat with `perspective` + `rotateX` (64° / 78° / 56°), so the comet travels on
+  a tilted ellipse around the flame — three speeds, two directions (`ringSpin`).
+- Stages differ only by **scale, ring count, spark count and ice shards** (`CONF` in the same file):
+  1 ring → 3 rings, 3 → 8 sparks, shards + crown from stage 4/5. The original uploads stay in
+  `public/streak/` as an archive and are no longer referenced by the UI.
 - Stages have **no poetic names** — they are `المرحلة 1…5` / `Stage 1…5` (`STAGES` in
   `src/lib/streak.ts`): **0 → 3 → 10 → 30 → 100** days.
 - **Day 0, not day 1**: a streak lights up the moment two people have written to each other. A pair
