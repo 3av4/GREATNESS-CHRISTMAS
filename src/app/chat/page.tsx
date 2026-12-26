@@ -14,9 +14,21 @@ function Chat() {
   const { data: presence } = useValue<Record<string, Presence>>("presence");
   const [sel, setSel] = useState<{ c?: string; dm?: string }>(() => {
     const dm = params.get("dm");
-    return dm ? { dm } : { c: params.get("c") ?? "general" };
+    if (dm) return { dm };
+    const c = params.get("c");
+    if (c) return { c };
+    // coming back to /chat without a link: reopen the room that was open last time
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("gr_room") ?? "null") as { c?: string; dm?: string } | null;
+      if (saved?.dm && memberById(saved.dm)) return { dm: saved.dm };
+      if (saved?.c) return { c: saved.c };
+    } catch { /* ignore */ }
+    return { c: "general" };
   });
   const [side, setSide] = useState(false);
+  useEffect(() => {
+    try { sessionStorage.setItem("gr_room", JSON.stringify(sel)); } catch { /* ignore */ }
+  }, [sel]);
 
   const qc = params.get("c"), qdm = params.get("dm");
   useEffect(() => {

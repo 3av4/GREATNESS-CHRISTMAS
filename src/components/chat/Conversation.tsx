@@ -50,6 +50,10 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
   const [now, setNow] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const lastTyping = useRef(0);
+  // Remembers whether the view is parked at the newest message, so leaving and coming back
+  // (or receiving a message) keeps you at the bottom instead of the top of the history.
+  const atBottom = useRef(true);
+  const jumpedToEnd = useRef(false);
   const uid = user?.uid;
   const muted = !!uid && !!mutes?.[uid];
   const locked = room.kind === "channel" && room.locked && !isStaff;
@@ -58,9 +62,27 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
 
   const count = messages.length;
   const lastId = messages[count - 1]?.id;
+
+  // shared images load after the first paint and change the height of the list
   useEffect(() => {
     const el = list.current;
-    if (el && (el.scrollHeight - el.scrollTop - el.clientHeight < 400 || messages[count - 1]?.uid === uid)) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    const onLoad = () => { if (atBottom.current) el.scrollTop = el.scrollHeight; };
+    el.addEventListener("load", onLoad, true);
+    return () => el.removeEventListener("load", onLoad, true);
+  }, []);
+
+  useEffect(() => {
+    const el = list.current;
+    const loaded = data !== undefined;
+    // The very first render of a room (after opening the chat page again) always lands on the
+    // newest message; afterwards we only follow updates while the reader is already at the end.
+    const firstVisit = !jumpedToEnd.current && (loaded || count > 0);
+    if (el && (firstVisit || atBottom.current || messages[count - 1]?.uid === uid)) {
+      el.scrollTop = el.scrollHeight;
+      atBottom.current = true;
+    }
+    if (firstVisit) jumpedToEnd.current = true;
     // mark as read
     if (!lastId || document.hidden) return;
     if (base && member) set(ref(fbDb(), `${base}/reads/${member.id}`), serverTimestamp()).catch(() => {});
@@ -169,7 +191,14 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
           📌 ({pinned.length}) {pinned[pinned.length - 1].name}: {pinned[pinned.length - 1].text ?? "🖼️"}
         </button>
       )}
-      <div className="messages" ref={list}>
+      <div
+        className="messages"
+        ref={list}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+        }}
+      >
         {error && <p className="error m-auto">{tr("لا يمكن قراءة هذه المحادثة حاليًا.", "This conversation can't be read right now.")}</p>}
         {!error && data === undefined && <p className="muted m-auto">{tr("جارٍ التحميل…", "Loading…")}</p>}
         {!error && data === null && <p className="muted m-auto">{tr("لا رسائل بعد. ابدأ الحديث ❄️", "No messages yet. Start the conversation ❄️")}</p>}
