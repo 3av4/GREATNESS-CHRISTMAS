@@ -50,7 +50,7 @@ export default function FloatingNav() {
     ...(mode !== "offline" ? [{ href: "/about", icon: "about", label: tr("عنّا", "About") }] : []),
     { href: "/news", icon: "news", label: tr("الأخبار", "News") },
     ...(mode !== "offline" ? [{ href: "/chat", icon: "chat", label: tr("الشات", "Chat") }] : []),
-    { href: "/streak", icon: "streak", label: tr("الستريك", "Streak") },
+    { href: "/streak", icon: "streak", label: tr("الترتيب", "Ranking") },
     ...(mode === "member" ? [{ href: "/account", icon: "account", label: tr("حسابي", "Account") }] : []),
     ...(isStaff ? [{ href: "/admin", icon: "admin", label: tr("الإدارة", "Admin"), desktop: true }] : []),
     ...(mode === "guest" || mode === "loading" ? [{ href: "/gate", icon: "account", label: tr("دخول", "Sign in") }] : []),

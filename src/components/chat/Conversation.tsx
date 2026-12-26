@@ -9,7 +9,7 @@ import { MEMBERS, memberById, type Member } from "@/lib/members";
 import { notify } from "@/lib/notify";
 import { MAX_STICKER_CHARS, STICKER_MAX_PX, isStickerImage, useStickers } from "@/lib/stickers";
 import { useEscapedPair } from "@/lib/mascot";
-import { bumpMessages, pairKeyOf, touchGroupStreak, touchPairStreak, useStreaks } from "@/lib/streak";
+import { bumpMessages, pairKeyOf, renameChannel, renamePair, touchChannelStreak, touchGroupStreak, touchPairStreak, useChannelStreaks, useStreaks } from "@/lib/streak";
 import StreakMascot from "@/components/streak/StreakMascot";
 import { useApp } from "@/components/AppProvider";
 import { Check, CheckCheck, Flame, ImagePlus, Lock, Menu, Pencil, Pin, PinOff, Reply, Search, Send, Smile, Sticker, Trash2, VolumeX, X } from "lucide-react";
@@ -44,10 +44,13 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
   const { data: mutes } = useValue<Record<string, unknown>>(user ? "mutes" : null);
   const { stickers } = useStickers();
   const { streaks } = useStreaks();
+  const { streaks: channelStreaks } = useChannelStreaks();
   const escaped = useEscapedPair();
   const dmPairKey = room.kind === "dm" && member ? pairKeyOf(member.id, room.other.id) : null;
   const dmStreak = dmPairKey ? streaks.find((s) => s.id === dmPairKey) : undefined;
   const dmDays = dmStreak?.days ?? 0;
+  const chStreak = room.kind === "channel" ? channelStreaks.find((s) => s.id === room.id) : undefined;
+  const chDays = chStreak?.days ?? 0;
   const messages = useMemo(() => (entries<Omit<Message, "id">>(data) as Message[]).sort((a, b) => a.createdAt - b.createdAt), [data]);
 
   const [text, setText] = useState("");
@@ -159,7 +162,11 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
           // streak bookkeeping: message totals, the pair streak (DM) and the group tier
           bumpMessages(member.id);
           if (room.kind === "dm") touchPairStreak(member.id, room.other.id);
-          else touchGroupStreak();
+          else {
+            // public channels build a streak of their own, exactly like a DM
+            touchChannelStreak(room.id, member.id);
+            touchGroupStreak();
+          }
         }
       }
     } catch (e) { if (body && !editing) setText(body); fail(e); }
@@ -247,7 +254,11 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
       <header className="flex items-center gap-2 border-b border-[var(--line)] p-2">
         <button className="lg lg-sm lg-round min-[900px]:!hidden" onClick={onBack} aria-label={tr("رجوع", "Back")}><Menu /></button>
         <b className="flex flex-1 items-center gap-1 truncate">{room.title} {room.kind === "dm" && <Lock size={13} strokeWidth={2.4} />}
-          {room.kind === "dm" && dmDays > 0 && <span className="streak-chip" title={tr("ستريكك معه", "Your streak together")}><Flame size={12} strokeWidth={2.6} /> {dmDays}</span>}</b>
+          {((room.kind === "dm" && dmStreak) || (room.kind === "channel" && chStreak)) && (
+            <span className="streak-chip" title={tr("ستريك هذا الشات — من أول يوم تتبادلون فيه الرسائل", "This chat's streak — live from day zero")}>
+              <Flame size={12} strokeWidth={2.6} /> {room.kind === "dm" ? dmDays : chDays}
+            </span>
+          )}</b>
         {search !== null && <input autoFocus className="field !min-h-8 !w-40 !py-1 text-sm" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("بحث…", "Search…")} />}
         <button className="lg lg-sm lg-round" onClick={() => setSearch(search === null ? "" : null)} aria-label={tr("بحث", "Search")}><Search /></button>
       </header>
@@ -372,10 +383,15 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
           </form>
         </div>
       )}
-      {room.kind === "dm" && member && dmPairKey && dmDays > 0 && (
-        escaped === dmPairKey
-          ? <div className="muted px-3 py-1 text-center text-xs">{tr(`هرب… لاقيه في الصفحات ورجّعه لشاته.`, `${dmStreak?.name ?? "It"} escaped… find it on the pages and bring it back.`)}</div>
-          : <StreakMascot key={dmPairKey} pairKey={dmPairKey} partner={room.other.nick} partnerId={room.other.id} days={dmDays} name={dmStreak?.name} />
+      {room.kind === "dm" && member && dmPairKey && dmStreak && (
+        escaped === `pair:${dmPairKey}`
+          ? <div className="muted px-3 py-1 text-center text-xs">{tr(`هرب… لاقيه في الصفحات ورجّعه لشاته.`, `${dmStreak.name ?? "It"} escaped… find it on the pages and bring it back.`)}</div>
+          : <StreakMascot key={dmPairKey} id={dmPairKey} kind="pair" title={room.other.nick} days={dmDays} name={dmStreak.name} href={`/chat?dm=${room.other.id}`} onRename={(n) => renamePair(dmPairKey, n, member.id)} />
+      )}
+      {room.kind === "channel" && member && chStreak && (
+        escaped === `channel:${room.id}`
+          ? <div className="muted px-3 py-1 text-center text-xs">{tr(`هرب… لاقيه في الصفحات ورجّعه لشاته.`, `${chStreak.name ?? "It"} escaped… find it on the pages and bring it back.`)}</div>
+          : <StreakMascot key={`c-${room.id}`} id={room.id} kind="channel" title={room.title} days={chDays} name={chStreak.name} href={`/chat?c=${room.id}`} onRename={(n) => renameChannel(room.id, n, member.id)} />
       )}
     </div>
   );
