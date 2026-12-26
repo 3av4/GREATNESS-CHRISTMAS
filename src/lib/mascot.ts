@@ -132,10 +132,44 @@ const pick = <T,>(list: T[], n: number): T => list[Math.abs(n) % list.length];
 /** Everything the mascot can say: the group's own replies mixed with the four-slot loop. */
 const LINES: Line[] = [...CHATTER, ...BANTER, ...BANTER];
 
-/** Deterministic line for a given turn, so the sequence stays coherent and never repeats twice in a row. */
+/** Deterministic line for a given turn (kept for callers that want a stable sequence). */
 export function mascotLine(stage: Stage, turn: number, partner: string, ar: boolean): string {
   const line = turn % 4 === 0 ? pick(STATUS[stage.id], Math.floor(turn / 4)) : pick(LINES, turn);
   return (ar ? line.ar : line.en).replace("{p}", partner);
+}
+
+/* ------------------------------------------------------------------ *
+ * What it says, next
+ * Random, but it still reads like a conversation: it opens with a line
+ * that fits its stage, then answers with the group's own replies, and it
+ * never repeats anything from the last few things it said.
+ * ------------------------------------------------------------------ */
+const said: string[] = [];
+
+export function nextMascotLine(stage: Stage, partner: string, ar: boolean, first = false): string {
+  const say = (l: Line) => (ar ? l.ar : l.en).replace("{p}", partner);
+  // the opening line always describes the stage, so the first thing it says makes sense
+  if (first) {
+    const line = pick(STATUS[stage.id], Math.floor(Math.random() * STATUS[stage.id].length));
+    said.push(say(line));
+    return say(line);
+  }
+  const lastWasStage = said.length > 0 && STATUS[stage.id].some((l) => say(l) === said[said.length - 1]);
+  for (let i = 0; i < 16; i++) {
+    // roughly one in five is a stage line, and never twice in a row
+    const stagePool = !lastWasStage && Math.random() < 0.22;
+    const pool = stagePool ? STATUS[stage.id] : LINES;
+    const text = say(pool[Math.floor(Math.random() * pool.length)]);
+    if (!said.includes(text)) {
+      said.push(text);
+      if (said.length > 10) said.shift();
+      return text;
+    }
+  }
+  const fallback = say(LINES[Math.floor(Math.random() * LINES.length)]);
+  said.push(fallback);
+  if (said.length > 10) said.shift();
+  return fallback;
 }
 
 /** How often the bubble speaks (ms). */

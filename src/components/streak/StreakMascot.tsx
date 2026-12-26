@@ -1,10 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CornerUpLeft, Pencil, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
-import { SPEAK_EVERY, mascotLine, writeEscaped } from "@/lib/mascot";
+import { SPEAK_EVERY, nextMascotLine, writeEscaped } from "@/lib/mascot";
 import { stageFor, type Stage } from "@/lib/streak";
 import StageArt from "./StageArt";
 
@@ -34,11 +34,11 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name ?? "");
-  const [turn, setTurn] = useState(0);
+  const [line, setLine] = useState("");
   const [talking, setTalking] = useState(true);
 
   const label = name?.trim() || (lang === "ar" ? stage.ar : stage.en);
-  const line = useMemo(() => mascotLine(stage, turn, title, lang === "ar"), [stage, turn, title, lang]);
+  const ar = lang === "ar";
   const escapeId = `${kind}:${id}`;
 
   /* --------------------------------------------------------------- *
@@ -64,12 +64,15 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
   home.current = goHome;
   runAway.current = escape;
 
-  // the bubble changes on a slow, readable rhythm
+  // The bubble speaks on a slow, readable rhythm. Every line is drawn at random from the group's
+  // replies, skipping anything it said recently, and it always opens with its stage line so the
+  // first thing you read makes sense. Computed after mount so the server and client never differ.
   useEffect(() => {
-    const t = setInterval(() => { setTurn((n) => n + 1); setTalking(true); }, SPEAK_EVERY);
-    const hide = setTimeout(() => setTalking(false), 7000);
+    setLine(nextMascotLine(stage, title, ar, true));
+    const t = setInterval(() => { setLine(nextMascotLine(stage, title, ar)); setTalking(true); }, SPEAK_EVERY);
+    const hide = setTimeout(() => setTalking(false), 8000);
     return () => { clearInterval(t); clearTimeout(hide); };
-  }, [turn]);
+  }, [stage, title, ar]);
 
   /* ---------------- motion: anchored, but never still ---------------- */
   useEffect(() => {
@@ -100,8 +103,8 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       const r = state.size / 2;
       geom.roomX = Math.max(0, b.w - state.size - 10);
       geom.roomY = Math.max(0, b.h - state.size - 10);
-      geom.ampX = loose ? Math.min(geom.roomX * 0.3, 70) : clamp(Math.min(geom.roomX * 0.3, 46), 8, 46);
-      geom.ampY = loose ? Math.min(geom.roomY * 0.28, 56) : clamp(Math.min(geom.roomY * 0.28, 30), 6, 30);
+      geom.ampX = loose ? Math.min(geom.roomX * 0.26, 56) : clamp(Math.min(geom.roomX * 0.24, 30), 6, 30);
+      geom.ampY = loose ? Math.min(geom.roomY * 0.24, 44) : clamp(Math.min(geom.roomY * 0.22, 20), 5, 20);
       // the picture itself only fills the middle of its square, so the box may hang over the edge
       // a little: no visible pixel is ever cut off.
       const pad = state.size * 0.3;
@@ -153,8 +156,8 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       if (state.x > b.w - pad) { state.x = b.w - pad; state.vx = -Math.abs(state.vx) * 0.5; }
       if (state.y < pad) { state.y = pad; state.vy = Math.abs(state.vy) * 0.5; }
       if (state.y > b.h - pad) { state.y = b.h - pad; state.vy = -Math.abs(state.vy) * 0.5; }
-      const tilt = Math.sin(time * 1.15 * speed) * 6;
-      const breathe = 1 + Math.sin(time * 2.2 * speed) * 0.04;
+      const tilt = Math.sin(time * 1.05 * speed) * 3.5;
+      const breathe = 1 + Math.sin(time * 2.0 * speed) * 0.02;
       el.style.transform = `translate3d(${(state.x - r).toFixed(2)}px, ${(state.y - r).toFixed(2)}px, 0) rotate(${tilt.toFixed(2)}deg) scale(${breathe.toFixed(3)})`;
       raf = requestAnimationFrame(tick);
     };
@@ -268,7 +271,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       >
         <span className={`mascot-glow stage-${stage.id}`} />
         <StageArt stage={stage} className="mascot-art" sparks alt={label} eager />
-        {talking && !open && (
+        {talking && !open && line && (
           <span className="mascot-bubble" style={{ borderColor: stage.glow }}>{line}</span>
         )}
       </div>
