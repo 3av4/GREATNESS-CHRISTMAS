@@ -7,6 +7,7 @@ import { useApp } from "@/components/AppProvider";
 import { useChannels } from "@/lib/channels";
 import { MEMBERS, memberById } from "@/lib/members";
 import { STAGES, nextStageFor, partnerOf, stageFor, useChannelStreaks, useGroupStreak, useMessageCounts, useStreaks } from "@/lib/streak";
+import StageArt from "@/components/streak/StageArt";
 
 /** Numbers roll up from zero instead of appearing frozen. */
 function useCountUp(n: number, ms = 900) {
@@ -94,7 +95,7 @@ export default function RankPage() {
       <div className="stage-row">
         {STAGES.map((s, i) => (
           <div key={s.id} className="stage-card" data-active={mine.some((x) => stageFor(x.days ?? 0).id === s.id)}>
-            <img src={s.img} alt={lang === "ar" ? s.ar : s.en} />
+            <StageArt stage={s} className="stage-card-art" alt={lang === "ar" ? s.ar : s.en} />
             <b style={{ color: s.glow }}>{lang === "ar" ? s.ar : s.en}</b>
             <span>{i === 0 ? tr("يوم 0", "Day 0") : tr(`${s.days} يوم`, `${s.days} days`)}</span>
           </div>
@@ -121,7 +122,7 @@ export default function RankPage() {
             const pct = next ? Math.min(100, Math.round(((days - stage.days) / (next.days - stage.days)) * 100)) : 100;
             return (
               <article key={s.id} className="streak-card">
-                <img className="art" src={stage.img} alt="" />
+                <StageArt stage={stage} className="art" />
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-center gap-2">
                     <Avatar id={partner} size={38} />
@@ -161,7 +162,7 @@ export default function RankPage() {
               >
                 <div className="tp-top">
                   <span className="pair-rank" data-top={i + 1}>{i + 1}</span>
-                  <span className="tp-stage"><img src={stage.img} alt="" /></span>
+                  <span className="tp-stage"><StageArt stage={stage} /></span>
                   <span className="tp-days"><b className="chrome-text">{s.days ?? 0}</b><span>{tr("يوم", "days")}</span></span>
                 </div>
                 <div className="tp-people">
@@ -186,7 +187,7 @@ export default function RankPage() {
             const stage = stageFor(c.days ?? 0);
             return (
               <Link key={c.id} href={`/chat?c=${c.id}`} className="streak-card channel">
-                <img className="art" src={stage.img} alt="" />
+                <StageArt stage={stage} className="art" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-black"># {lang === "ar" ? c.ch?.name ?? c.id : c.ch?.nameEn || c.ch?.name || c.id}</div>
                   <div className="muted text-[.7rem]">{lang === "ar" ? stage.ar : stage.en}{c.name ? ` · ${c.name}` : ""}</div>

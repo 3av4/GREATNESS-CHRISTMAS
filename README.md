@@ -62,6 +62,13 @@ a message leaderboard. The page is `/streak`, labelled **الترتيب** in the
 
 - **Stage artwork** lives in `public/streak/` (`01_spark` → `05_eternal`). The files are the official
   uploads, only re-encoded **losslessly** (pixel-identical, 5.3 MB → 0.45 MB).
+- **The artwork itself is animated** (`src/components/streak/StageArt.tsx` + `.stage-art` in
+  `globals.css`) without touching a single pixel of the file: a masked copy of the flame flickers
+  (`flameFlicker`, irregular 1.15 s loop with brightness/saturation/stretch), a conic highlight
+  travels inside an elliptical mask that follows the ring so the disc reads as **spinning**
+  (`discTurn`, 11 s), and up to three sparks orbit the flame on elliptical paths in both directions
+  (`orbitA`/`orbitB`). The flame mask sits at `50% 49%` (ellipse `28% × 23%`) and the ring band at
+  `50% 52%` (`44% × 19%`) — measured from the artwork's own alpha bounding boxes.
 - Stages have **no poetic names** — they are `المرحلة 1…5` / `Stage 1…5` (`STAGES` in
   `src/lib/streak.ts`): **0 → 3 → 10 → 30 → 100** days.
 - **Day 0, not day 1**: a streak lights up the moment two people have written to each other. A pair
