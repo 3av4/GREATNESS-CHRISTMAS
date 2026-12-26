@@ -5,6 +5,8 @@ import { useApp } from "@/components/AppProvider";
 import { CardFace, cardVars } from "@/components/MemberCard";
 import Customizer from "@/components/Customizer";
 import { RANKS, memberById } from "@/lib/members";
+import { ArrowLeft, ArrowRight, MessageCircle } from "lucide-react";
+import { InstagramIcon } from "@/components/icons";
 
 export default function ProfilePage() {
   const { id } = useParams<{ id: string }>();
@@ -21,7 +23,7 @@ export default function ProfilePage() {
   ];
   return (
     <div data-profile className="mx-auto max-w-4xl">
-      <Link href="/members" className="lg lg-sm mb-4">{tr("→ كل الأعضاء", "← All members")}</Link>
+      <Link href="/members" className="lg lg-sm mb-4">{lang === "ar" ? <ArrowRight /> : <ArrowLeft />} {tr("كل الأعضاء", "All members")}</Link>
       <div className="grid items-start gap-6 md:grid-cols-[320px_1fr]">
         <div className="mcard mx-auto w-full max-w-[320px]" style={cardVars(s)}><CardFace member={m} style={s} transition /></div>
         <div className="glass panel">
@@ -36,9 +38,9 @@ export default function ProfilePage() {
             {facts.map(([k, v]) => <div className="row justify-between" key={k}><dt className="muted">{k}</dt><dd className="font-bold">{v}</dd></div>)}
           </dl>
           <div className="mt-4 flex flex-wrap gap-2">
-            <a className="lg lg-primary" href={m.instagram} target="_blank" rel="noreferrer">📸 <span dir="ltr">{m.instagramHandle}</span></a>
-            {me && me.id !== m.id && <Link className="lg" href={`/chat?dm=${m.id}`}>💬 {tr("رسالة خاصة", "Direct message")}</Link>}
-            {!me && mode !== "offline" && <button className="lg" onClick={() => promptSignIn(tr("سجّل الدخول لمراسلة الأعضاء.", "Sign in to message members."))}>💬 {tr("رسالة خاصة", "Direct message")}</button>}
+            <a className="lg lg-primary" href={m.instagram} target="_blank" rel="noreferrer"><InstagramIcon /> <span dir="ltr">{m.instagramHandle}</span></a>
+            {me && me.id !== m.id && <Link className="lg" href={`/chat?dm=${m.id}`}><MessageCircle /> {tr("رسالة خاصة", "Direct message")}</Link>}
+            {!me && mode !== "offline" && <button className="lg" onClick={() => promptSignIn(tr("سجّل الدخول لمراسلة الأعضاء.", "Sign in to message members."))}><MessageCircle /> {tr("رسالة خاصة", "Direct message")}</button>}
           </div>
         </div>
       </div>

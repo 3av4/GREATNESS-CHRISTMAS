@@ -6,6 +6,7 @@ import { BACKGROUND_MAX_PX, EMBLEMS, FRAMES, MAX_BACKGROUND_CHARS, type CardStyl
 import { compressPhoto } from "@/lib/image";
 import { useApp } from "./AppProvider";
 import { CardFace, cardVars } from "./MemberCard";
+import { ImagePlus, RotateCcw, Save, Trash2 } from "lucide-react";
 
 /** A member edits only their own card (enforced by database rules). */
 export default function Customizer() {
@@ -59,7 +60,7 @@ export default function Customizer() {
           <p className="mt-4 mb-2">{tr("خلفية البطاقة", "Card background")}</p>
           <div className="flex flex-wrap items-center gap-2">
             <label className="lg cursor-pointer">
-              🖼️ {draft.background ? tr("تغيير الصورة", "Change image") : tr("رفع صورة", "Upload image")}
+              <ImagePlus /> {draft.background ? tr("تغيير الصورة", "Change image") : tr("رفع صورة", "Upload image")}
               <input
                 type="file"
                 accept="image/*"
@@ -81,7 +82,7 @@ export default function Customizer() {
             </label>
             {draft.background && (
               <button className="lg lg-sm" disabled={busy} onClick={() => setDraft({ ...draft, background: undefined })}>
-                🗑️ {tr("إزالة الخلفية", "Remove background")}
+                <Trash2 /> {tr("إزالة الخلفية", "Remove background")}
               </button>
             )}
           </div>
@@ -90,8 +91,8 @@ export default function Customizer() {
                 "Everyone sees it on your card, and it stays saved until you change or remove it.")}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <button className="lg lg-primary" disabled={busy} data-loading={busy} onClick={() => run(() => set(ref(fbDb(), `memberCustom/${member.id}`), payload()), tr("تم حفظ البطاقة ❄️", "Card saved ❄️"))}>{tr("حفظ", "Save")}</button>
-            <button className="lg" disabled={busy} onClick={() => run(async () => { await remove(ref(fbDb(), `memberCustom/${member.id}`)); setDraft(member.style); }, tr("عادت البطاقة للأصل", "Card reset"))}>{tr("إعادة الضبط", "Reset")}</button>
+            <button className="lg lg-primary" disabled={busy} data-loading={busy} onClick={() => run(() => set(ref(fbDb(), `memberCustom/${member.id}`), payload()), tr("تم حفظ البطاقة", "Card saved"))}><Save /> {tr("حفظ", "Save")}</button>
+            <button className="lg" disabled={busy} onClick={() => run(async () => { await remove(ref(fbDb(), `memberCustom/${member.id}`)); setDraft(member.style); }, tr("عادت البطاقة للأصل", "Card reset"))}><RotateCcw /> {tr("إعادة الضبط", "Reset")}</button>
           </div>
         </div>
       </div>

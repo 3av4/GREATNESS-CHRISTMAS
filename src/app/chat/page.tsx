@@ -6,6 +6,7 @@ import { useApp } from "@/components/AppProvider";
 import { useChannels, type Presence } from "@/lib/channels";
 import { useValue } from "@/lib/hooks";
 import { MEMBERS, memberById } from "@/lib/members";
+import { Lock } from "lucide-react";
 
 function Chat() {
   const { tr, lang, member, mode, promptSignIn } = useApp();
@@ -63,7 +64,7 @@ function Chat() {
         <h2 className="my-2 font-black">{tr("القنوات", "Channels")}</h2>
         {channels.map((c) => (
           <button key={c.id} className="side-item" aria-current={room.kind === "channel" && room.id === c.id} onClick={() => pick({ c: c.id })}>
-            {c.locked ? "🔒" : "#"} {lang === "ar" ? c.name : c.nameEn || c.name}
+            <>{c.locked ? <Lock size={13} strokeWidth={2.4} className="ic-inline" /> : <span className="muted">#</span>} {lang === "ar" ? c.name : c.nameEn || c.name}</>
           </button>
         ))}
         <h2 className="mt-4 mb-2 font-black">{tr("الرسائل الخاصة", "Direct messages")}</h2>

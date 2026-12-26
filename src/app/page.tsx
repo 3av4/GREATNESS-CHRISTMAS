@@ -4,6 +4,7 @@ import Logo from "@/components/Logo";
 import InstallButton from "@/components/InstallButton";
 import { useApp } from "@/components/AppProvider";
 import { useNews } from "@/lib/news";
+import { Pin, Users } from "lucide-react";
 
 export default function Home() {
   const { tr } = useApp();
@@ -16,7 +17,7 @@ export default function Home() {
         <p className="chrome-text text-lg font-black tracking-[.28em] sm:text-2xl" dir="ltr">THE FROZEN LEGACY</p>
         <p className="muted text-lg">{tr("ثمانية أسماء، عالم واحد، وذاكرة لا تنتهي.", "Eight names, one world, and a memory that never ends.")}</p>
         <div className="mt-2 flex flex-wrap justify-center gap-3">
-          <Link href="/members" className="lg lg-primary">❄️ {tr("اكتشف الأعضاء", "Discover the members")}</Link>
+          <Link href="/members" className="lg lg-primary"><Users /> {tr("اكتشف الأعضاء", "Discover the members")}</Link>
           <Link href="/news" className="lg">{tr("ادخل إلى أخبار العظمة", "Enter Greatness News")}</Link>
           <InstallButton />
         </div>
@@ -30,7 +31,7 @@ export default function Home() {
           <div className="grid gap-4 md:grid-cols-3">
             {items.slice(0, 3).map((n) => (
               <Link key={n.id} href="/news" className="glass panel block">
-                <b>{n.pinned ? "📌 " : ""}{n.title}</b>
+                <b>{n.pinned && <Pin size={14} strokeWidth={2.4} className="ic-inline" />}{n.title}</b>
                 <p className="muted mt-1 line-clamp-3 text-sm">{n.body}</p>
               </Link>
             ))}

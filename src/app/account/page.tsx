@@ -9,6 +9,7 @@ import InstallButton from "@/components/InstallButton";
 import { fbAuth } from "@/lib/firebase";
 import { RANKS } from "@/lib/members";
 import { enablePush } from "@/lib/notify";
+import { BellRing, Moon, Play, ShieldCheck, Sun } from "lucide-react";
 
 export default function AccountPage() {
   const { tr, lang, setLang, member, mode, isStaff, logout, prefs, setPrefs, toast, promptSignIn } = useApp();
@@ -36,7 +37,7 @@ export default function AccountPage() {
       await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, cur));
       await updatePassword(user, next);
       setCur(""); setNext("");
-      toast(tr("تم تغيير كلمة المرور ✅", "Password changed ✅"));
+      toast(tr("تم تغيير كلمة المرور", "Password changed"));
     } catch {
       toast(tr("تعذّر التغيير. تحقق من كلمة المرور الحالية.", "Change failed. Check your current password."));
     }
@@ -53,7 +54,7 @@ export default function AccountPage() {
   const push = async () => {
     try {
       await enablePush(prefs.notify);
-      toast(tr("تم تفعيل إشعارات الدفع 🔔", "Push notifications enabled 🔔"));
+      toast(tr("تم تفعيل إشعارات الدفع", "Push notifications enabled"));
     } catch (e) {
       const m = (e as Error).message;
       toast(m === "unsupported" ? tr("المتصفح لا يدعم الإشعارات. على iPhone ثبّت الموقع أولًا.", "Push is unsupported here. On iPhone, install the site first.")
@@ -70,7 +71,7 @@ export default function AccountPage() {
         <span className="rank" style={{ background: RANKS[member.rank].gradient }}>{RANKS[member.rank].labelEn}</span>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link className="lg" href={`/members/${member.id}`}>{tr("ملفي", "My profile")}</Link>
-          {isStaff && <Link className="lg lg-primary" href="/admin">🛡️ {tr("لوحة الإدارة", "Admin Panel")}</Link>}
+          {isStaff && <Link className="lg lg-primary" href="/admin"><ShieldCheck /> {tr("لوحة الإدارة", "Admin Panel")}</Link>}
           <InstallButton />
           <button className="lg lg-danger" onClick={async () => { await logout(); router.push("/gate"); }}>{tr("تسجيل الخروج", "Logout")}</button>
         </div>
@@ -93,19 +94,19 @@ export default function AccountPage() {
             <button className="lg lg-sm" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
           </div>
           <div className="lg-group">
-            <button className="lg lg-sm" aria-pressed={prefs.theme === "dark"} onClick={() => setPrefs({ theme: "dark" })}>🌙 {tr("داكن", "Dark")}</button>
-            <button className="lg lg-sm" aria-pressed={prefs.theme === "light"} onClick={() => setPrefs({ theme: "light" })}>☀️ {tr("فاتح", "Light")}</button>
+            <button className="lg lg-sm" aria-pressed={prefs.theme === "dark"} onClick={() => setPrefs({ theme: "dark" })}><Moon /> {tr("داكن", "Dark")}</button>
+            <button className="lg lg-sm" aria-pressed={prefs.theme === "light"} onClick={() => setPrefs({ theme: "light" })}><Sun /> {tr("فاتح", "Light")}</button>
           </div>
         </div>
         {toggle(tr("الحركة والمؤثرات", "Motion effects"), prefs.motion, (v) => setPrefs({ motion: v }))}
         {toggle(tr("تساقط الثلج", "Snowfall"), prefs.snow, (v) => setPrefs({ snow: v }))}
         {toggle(tr("صوت المقدمة", "Intro sound"), prefs.sound, (v) => setPrefs({ sound: v }))}
-        <button className="lg mt-2" onClick={() => dispatchEvent(new Event("gr-replay"))}>▶️ {tr("إعادة المقدمة", "Replay intro")}</button>
+        <button className="lg mt-2" onClick={() => dispatchEvent(new Event("gr-replay"))}><Play /> {tr("إعادة المقدمة", "Replay intro")}</button>
       </section>
       <section className="glass panel">
         <h2 className="text-xl font-black">{tr("الإشعارات", "Notifications")}</h2>
         {notifyLabels.map(([k, label]) => <div key={k}>{toggle(label, prefs.notify[k], (v) => setPrefs({ notify: { ...prefs.notify, [k]: v } }))}</div>)}
-        <button className="lg lg-primary mt-2" onClick={push}>🔔 {tr("تفعيل / تحديث إشعارات الدفع", "Enable / update push")}</button>
+        <button className="lg lg-primary mt-2" onClick={push}><BellRing /> {tr("تفعيل / تحديث إشعارات الدفع", "Enable / update push")}</button>
       </section>
       <Customizer />
     </div>

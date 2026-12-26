@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { Download, Share } from "lucide-react";
 import { useApp } from "./AppProvider";
 
 type BIP = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -24,7 +25,7 @@ export default function InstallButton({ className = "" }: { className?: string }
   const install = async () => {
     if (deferred) {
       await deferred.prompt();
-      if ((await deferred.userChoice).outcome === "accepted") toast(tr("تم تثبيت الموقع ❄️", "Installed ❄️"));
+      if ((await deferred.userChoice).outcome === "accepted") toast(tr("تم تثبيت الموقع", "Installed"));
       deferred = null;
       return;
     }
@@ -33,7 +34,7 @@ export default function InstallButton({ className = "" }: { className?: string }
 
   return (
     <>
-      <button className={`lg ${className}`} onClick={install}>⬇️ {tr("تحميل الموقع", "Install Site")}</button>
+      <button className={`lg ${className}`} onClick={install}><Download /> {tr("تحميل الموقع", "Install Site")}</button>
       {help && createPortal(
         <div className="modal-back" onClick={() => setHelp(null)}>
           <div className="glass modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
@@ -41,7 +42,7 @@ export default function InstallButton({ className = "" }: { className?: string }
             {help === "ios" ? (
               <ol className="muted mt-3 grid gap-2 text-start">
                 <li>1. {tr("افتح الموقع في Safari.", "Open this site in Safari.")}</li>
-                <li>2. {tr("اضغط زر المشاركة ⬆️.", "Tap the Share button ⬆️.")}</li>
+                <li>2. <Share size={15} strokeWidth={2} className="ic-inline" />{tr("اضغط زر المشاركة.", "Tap the Share button.")}</li>
                 <li>3. {tr("اختر «إضافة إلى الشاشة الرئيسية».", "Choose “Add to Home Screen”.")}</li>
               </ol>
             ) : (
