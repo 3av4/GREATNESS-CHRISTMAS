@@ -21,7 +21,7 @@ const ICONS = {
 };
 
 export default function FloatingNav() {
-  const { tr, mode, isStaff, notices, markNoticesRead, clearNotices, chatUnread, lang, setLang } = useApp();
+  const { tr, mode, isStaff, notices, markNoticesRead, clearNotices, chatUnread, lang } = useApp();
   const path = usePathname();
   const router = useRouter();
   const [mini, setMini] = useState(false);
@@ -73,7 +73,6 @@ export default function FloatingNav() {
   return (
     <>
       <div className="corner-tools">
-        <button className="lg lg-round" onClick={() => setLang(lang === "ar" ? "en" : "ar")} aria-label="Language">{lang === "ar" ? "EN" : "ع"}</button>
         <button className="lg lg-round relative" onClick={() => { setOpen(!open); if (open) markNoticesRead(); }} aria-label={tr("الإشعارات", "Notifications")}>
           <I d={ICONS.bell} />
           {unread > 0 && <span className="badge-count">{unread}</span>}

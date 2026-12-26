@@ -38,7 +38,10 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
   const readsPath = base ? `${base}/reads` : `channelReads/${(room as { id: string }).id}`;
   const ready = room.kind === "channel" || !!member;
 
-  const { data, error } = useValue<Record<string, Omit<Message, "id">>>(ready ? msgPath : null, 150);
+  const [limit, setLimit] = useState(20);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const keepOffset = useRef<number | null>(null);
+  const { data, error } = useValue<Record<string, Omit<Message, "id">>>(ready ? msgPath : null, limit);
   const { data: typing } = useValue<Record<string, { name: string; at: number }>>(ready ? typingPath : null);
   const { data: reads } = useValue<Record<string, number | { name: string; at: number }>>(ready ? readsPath : null);
   const { data: mutes } = useValue<Record<string, unknown>>(user ? "mutes" : null);
@@ -75,6 +78,46 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
 
   const count = messages.length;
   const lastId = messages[count - 1]?.id;
+  const hasOlder = count >= limit;
+
+  // the room changed → back to the newest 20 messages
+  useEffect(() => { setLimit(20); setLoadingOlder(false); keepOffset.current = null; }, [msgPath]);
+
+  // scrolled to the very top → fetch the previous page and keep the reader where they were
+  const onScroll = () => {
+    const el = list.current;
+    if (!el) return;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    if (el.scrollTop > 40 || loadingOlder || !hasOlder || data === undefined) return;
+    keepOffset.current = el.scrollHeight - el.scrollTop;
+    setLoadingOlder(true);
+    setLimit((l) => l + 20);
+  };
+
+  useEffect(() => {
+    const el = list.current;
+    if (!el || keepOffset.current === null) return;
+    el.scrollTop = el.scrollHeight - keepOffset.current;
+    keepOffset.current = null;
+    setLoadingOlder(false);
+  }, [count, limit]);
+
+  // a hard spam limit: no flooding, no double-taps
+  const sendLog = useRef<number[]>([]);
+  const spamCheck = () => {
+    const now = Date.now();
+    sendLog.current = sendLog.current.filter((t) => now - t < 15000);
+    if (sendLog.current.length && now - sendLog.current[sendLog.current.length - 1] < 700) {
+      toast(tr("على راحتك… لا ترسل بسرعة.", "Easy… don't flood."));
+      return false;
+    }
+    if (sendLog.current.length >= 10) {
+      toast(tr("حد الرسائل: 10 كل 15 ثانية.", "Limit: 10 messages per 15 seconds."));
+      return false;
+    }
+    sendLog.current.push(now);
+    return true;
+  };
 
   // shared images load after the first paint and change the height of the list
   useEffect(() => {
@@ -127,6 +170,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
     const body = text.trim();
     if (!body && !extra.image && !extra.sticker) return;
     if (mode === "offline") return toast(tr("وضع القراءة فقط.", "Read-only mode."));
+    if (!editing && !spamCheck()) return;
     setBusy(true);
     try {
       const u = await ensureAuth();
@@ -267,16 +311,11 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
           <Pin size={12} strokeWidth={2.4} className="ic-inline" />({pinned.length}) {pinned[pinned.length - 1].name}: {previewOf(pinned[pinned.length - 1])}
         </button>
       )}
-      <div
-        className="messages"
-        ref={list}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
-        }}
-      >
+      <div className="messages" ref={list} onScroll={onScroll}>
         {error && <p className="error m-auto">{tr("لا يمكن قراءة هذه المحادثة حاليًا.", "This conversation can't be read right now.")}</p>}
         {!error && data === undefined && <p className="muted m-auto">{tr("جارٍ التحميل…", "Loading…")}</p>}
+        {!error && data !== undefined && loadingOlder && <p className="muted text-center text-xs">{tr("جارٍ تحميل الأقدم…", "Loading older…")}</p>}
+        {!error && data !== undefined && !loadingOlder && hasOlder && <p className="muted text-center text-[.7rem]">{tr("↑ اسحب فوق لعرض الرسائل الأقدم", "↑ scroll up for older messages")}</p>}
         {!error && data === null && <p className="muted m-auto">{tr("لا رسائل بعد. ابدأ الحديث.", "No messages yet. Start the conversation.")}</p>}
         {shown.map((m) => {
           const mine = m.uid === uid;

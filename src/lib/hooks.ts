@@ -15,8 +15,10 @@ export function useValue<T>(path: string | null, last?: number) {
   const key = `${path ?? ""}|${last ?? ""}`;
   const shownKey = useRef<string | null>(null);
   useEffect(() => {
-    if (shownKey.current !== key) {
-      shownKey.current = key;
+    // Only a *different path* blanks the view. Growing `last` (loading older messages) must keep
+    // what is already on screen, otherwise the chat flashes empty while the query re-subscribes.
+    if (shownKey.current !== (path ?? "")) {
+      shownKey.current = path ?? "";
       setData(undefined);
       setError(false);
     }
