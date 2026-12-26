@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { ref, remove, set } from "firebase/database";
 import { fbDb } from "@/lib/firebase";
-import { EMBLEMS, FRAMES, type CardStyle } from "@/lib/members";
+import { BACKGROUND_MAX_PX, EMBLEMS, FRAMES, MAX_BACKGROUND_CHARS, type CardStyle } from "@/lib/members";
+import { compressImage } from "@/lib/image";
 import { useApp } from "./AppProvider";
 import { CardFace, cardVars } from "./MemberCard";
 
@@ -15,6 +16,11 @@ export default function Customizer() {
   useEffect(() => { if (member) setDraft(styleOf(member)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [member?.id, saved]);
   if (!member || !draft) return null;
 
+  // `set()` replaces the whole node, so an omitted key is what removes the background.
+  const payload = () => {
+    const { background, ...rest } = draft;
+    return background ? { ...rest, background } : rest;
+  };
   const run = async (op: () => Promise<void>, ok: string) => {
     setBusy(true);
     try { await op(); toast(ok); } catch (e) { reportDbError(e); toast(tr("تعذّر الحفظ. تحقق من قواعد Firebase والاتصال.", "Save failed. Check Firebase rules and connection.")); }
@@ -50,8 +56,41 @@ export default function Customizer() {
               return <button key={x} className="lg lg-sm lg-round" aria-pressed={on} disabled={!on && draft.emblems.length >= 2} onClick={() => setDraft({ ...draft, emblems: on ? draft.emblems.filter((e) => e !== x) : [...draft.emblems, x] })}>{x}</button>;
             })}
           </div>
+          <p className="mt-4 mb-2">{tr("خلفية البطاقة", "Card background")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="lg cursor-pointer">
+              🖼️ {draft.background ? tr("تغيير الصورة", "Change image") : tr("رفع صورة", "Upload image")}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={async (e) => {
+                  const input = e.currentTarget;
+                  const file = input.files?.[0];
+                  input.value = "";
+                  if (!file) return;
+                  try {
+                    const background = await compressImage(file, BACKGROUND_MAX_PX, MAX_BACKGROUND_CHARS - 2000);
+                    setDraft((d) => (d ? { ...d, background } : d));
+                    toast(tr("الصورة جاهزة — اضغط «حفظ» لتظهر للجميع.", "Image ready — press Save to show it to everyone."));
+                  } catch {
+                    toast(tr("تعذّر تجهيز الصورة. جرّب صورة أصغر.", "Could not process the image. Try a smaller one."));
+                  }
+                }}
+              />
+            </label>
+            {draft.background && (
+              <button className="lg lg-sm" disabled={busy} onClick={() => setDraft({ ...draft, background: undefined })}>
+                🗑️ {tr("إزالة الخلفية", "Remove background")}
+              </button>
+            )}
+          </div>
+          <p className="muted mt-1 text-xs">
+            {tr("تظهر الخلفية لكل الزوار على بطاقتك، وتبقى محفوظة حتى تغيّرها أو تزيلها.",
+                "Everyone sees it on your card, and it stays saved until you change or remove it.")}
+          </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <button className="lg lg-primary" disabled={busy} data-loading={busy} onClick={() => run(() => set(ref(fbDb(), `memberCustom/${member.id}`), draft), tr("تم حفظ البطاقة ❄️", "Card saved ❄️"))}>{tr("حفظ", "Save")}</button>
+            <button className="lg lg-primary" disabled={busy} data-loading={busy} onClick={() => run(() => set(ref(fbDb(), `memberCustom/${member.id}`), payload()), tr("تم حفظ البطاقة ❄️", "Card saved ❄️"))}>{tr("حفظ", "Save")}</button>
             <button className="lg" disabled={busy} onClick={() => run(async () => { await remove(ref(fbDb(), `memberCustom/${member.id}`)); setDraft(member.style); }, tr("عادت البطاقة للأصل", "Card reset"))}>{tr("إعادة الضبط", "Reset")}</button>
           </div>
         </div>

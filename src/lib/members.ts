@@ -7,7 +7,20 @@ export type CardStyle = {
   frameStyle: Frame;
   nameColor: string;
   emblems: string[];
+  /** data URL of the member's own card background image (optional). */
+  background?: string;
 };
+
+/**
+ * The card background lives inside the same `memberCustom/$mid` node every visitor subscribes to,
+ * so it is kept small (~65 KB of image). Must stay in sync with the `background` rule in
+ * database.rules.json.
+ */
+export const MAX_BACKGROUND_CHARS = 90000;
+export const BACKGROUND_MAX_PX = 720;
+const BACKGROUND_RE = /^data:image\/(png|jpeg|webp);base64,/;
+export const isBackgroundImage = (v?: string | null): v is string =>
+  typeof v === "string" && v.length > 64 && v.length <= MAX_BACKGROUND_CHARS && BACKGROUND_RE.test(v);
 
 export type Member = {
   id: string;
@@ -75,5 +88,6 @@ export function mergeStyle(base: CardStyle, c?: Partial<CardStyle> | null): Card
     nameColor: HEX.test(c.nameColor ?? "") ? c.nameColor! : base.nameColor,
     frameStyle: FRAMES.some((f) => f.id === c.frameStyle) ? c.frameStyle! : base.frameStyle,
     emblems: Object.values(c.emblems ?? {}).filter((e) => EMBLEMS.includes(e)).slice(0, 2),
+    background: isBackgroundImage(c.background) ? c.background : base.background,
   };
 }
