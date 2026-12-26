@@ -6,6 +6,7 @@ import { CornerUpLeft, Pencil, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { SPEAK_EVERY, mascotLine, writeEscaped } from "@/lib/mascot";
 import { stageFor, type Stage } from "@/lib/streak";
+import StageArt from "./StageArt";
 
 type Props = {
   /** pair key or channel id — the mascot always belongs to one chat */
@@ -266,7 +267,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") toggle(); }}
       >
         <span className={`mascot-glow stage-${stage.id}`} />
-        <img src={stage.img} alt={label} draggable={false} />
+        <StageArt stage={stage} className="mascot-art" sparks alt={label} />
         {talking && !open && (
           <span className="mascot-bubble" style={{ borderColor: stage.glow }}>{line}</span>
         )}
@@ -276,7 +277,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
         <div className="mascot-modal-back" onClick={() => setOpen(false)}>
           <div className="glass mascot-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="mascot-x" onClick={() => setOpen(false)} aria-label={tr("إغلاق", "Close")}><X size={16} /></button>
-            <img className="mascot-modal-art" src={stage.img} alt="" />
+            <StageArt stage={stage} className="mascot-modal-art" sparks />
             <h3 className="text-xl font-black" style={{ color: stage.glow }}>{label}</h3>
             <p className="muted text-sm">
               {tr(`${lang === "ar" ? stage.ar : stage.en} · ${days} يوم`, `${stage.en} · ${days} days`)}
