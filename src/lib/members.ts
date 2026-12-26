@@ -13,11 +13,12 @@ export type CardStyle = {
 
 /**
  * The card background lives inside the same `memberCustom/$mid` node every visitor subscribes to,
- * so it is kept small (~65 KB of image). Must stay in sync with the `background` rule in
- * database.rules.json.
+ * so it stays a small data URL (~150 KB of image after base64). It is big enough to keep the photo
+ * sharp (1200 px, WebP quality >= 0.74 via `compressPhoto`).
+ * Must stay in sync with the `background` rule in database.rules.json.
  */
-export const MAX_BACKGROUND_CHARS = 90000;
-export const BACKGROUND_MAX_PX = 720;
+export const MAX_BACKGROUND_CHARS = 200000;
+export const BACKGROUND_MAX_PX = 1200;
 const BACKGROUND_RE = /^data:image\/(png|jpeg|webp);base64,/;
 export const isBackgroundImage = (v?: string | null): v is string =>
   typeof v === "string" && v.length > 64 && v.length <= MAX_BACKGROUND_CHARS && BACKGROUND_RE.test(v);

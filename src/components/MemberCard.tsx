@@ -32,7 +32,7 @@ export function CardFace({ member, style, transition }: { member: Member; style:
   const rank = RANKS[member.rank];
   return (
     <>
-      <div className="mcard-inner">
+      <div className={`mcard-inner${style.background ? " has-bg" : ""}`}>
         {style.background && (
           <>
             <span className="mcard-bg" style={{ backgroundImage: `url("${style.background}")` }} />

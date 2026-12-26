@@ -33,3 +33,40 @@ export async function compressImage(file: File, max = 1000, limit = 380000): Pro
   if (png.length < Math.max(limit, 400000)) return png;
   throw new Error("too-large");
 }
+
+/**
+ * Encodes a big photo (a member's card background) at the highest quality that still fits the
+ * budget.
+ *
+ * Unlike `compressImage`, the resolution is kept and only the quality is lowered first: dropping
+ * the pixel count is what makes a photo look soft and washed out, so it happens only when even the
+ * lowest usable quality does not fit.
+ */
+export async function compressPhoto(file: File, max = 1200, limit = 200000): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("not-image");
+  const bitmap = await createImageBitmap(file);
+  const longest = Math.max(bitmap.width, bitmap.height);
+  const QUALITIES = [0.94, 0.9, 0.86, 0.82, 0.78, 0.74];
+  for (const scale of [1, 0.85, 0.7]) {
+    // always use the full requested size unless the user's file is smaller than it
+    const k = Math.min(1, (max * scale) / longest);
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(bitmap.width * k));
+    c.height = Math.max(1, Math.round(bitmap.height * k));
+    const g = c.getContext("2d")!;
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
+    g.clearRect(0, 0, c.width, c.height);
+    g.drawImage(bitmap, 0, 0, c.width, c.height);
+    for (const quality of QUALITIES) {
+      const url = c.toDataURL("image/webp", quality);
+      // a browser without WebP encoding silently returns a PNG; stop and try that instead
+      if (!url.startsWith("data:image/webp")) {
+        if (url.length <= limit) return url;
+        break;
+      }
+      if (url.length <= limit) return url;
+    }
+  }
+  throw new Error("too-large");
+}

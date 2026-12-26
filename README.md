@@ -60,15 +60,19 @@ pages reference exists, so nothing renders as a broken link.
 Every member can put their own picture behind their card.
 
 - Upload / change / remove it from **Account → تخصيص بطاقتي → خلفية البطاقة** (or from your own
-  profile page). The image is downscaled to 720 px and stored as a WebP data URL inside
+  profile page). The image is downscaled to 1200 px and stored as a WebP data URL inside
   `memberCustom/{id}/background`, so it stays saved on the server forever until the member
   removes it (`إزالة الخلفية` + `حفظ`) — no re-upload needed after reloads or updates.
 - `memberCustom` is world-readable, so every visitor sees all card backgrounds.
-- Size limit is 90 000 characters (`MAX_BACKGROUND_CHARS` in `src/lib/members.ts`); the same limit
+- Size limit is 200 000 characters (`MAX_BACKGROUND_CHARS` in `src/lib/members.ts`); the same limit
   is enforced by the `memberCustom/$mid/background` rule.
+- Quality is kept high on purpose: `compressPhoto()` in `src/lib/image.ts` lowers the WebP quality
+  (0.94 → 0.74) *before* it ever shrinks the resolution, so the photo keeps its detail.
 - **Publish the updated rules** (`Realtime Database → Rules → paste database.rules.json`) or the
   background write will be rejected — that rule is what allows the new `background` field.
-- A soft scrim is drawn over the image (`.mcard-scrim` in `globals.css`) so names stay readable.
+- The image is displayed at full opacity (no fading/blur); `.mcard-scrim` in `globals.css` only
+  darkens the top strip and the bottom band behind the info panel, so names stay readable while the
+  middle of the photo keeps every detail.
 
 ## Notes
 - Local testing: run the Auth (9099) and Database (9000) emulators, then build with `NEXT_PUBLIC_FIREBASE_EMULATOR=1`.
