@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { onValue, ref, query, limitToLast } from "firebase/database";
 import { fbDb } from "./firebase";
 import { useApp } from "@/components/AppProvider";
@@ -10,9 +10,16 @@ export function useValue<T>(path: string | null, last?: number) {
   const [error, setError] = useState(false);
   const { user, reportDbError } = useApp();
   const uid = user?.uid;
+  // Only clear the shown data when the path itself changes. Signing in flips `uid` and
+  // re-subscribes every path at once; blanking them all made the whole page flash.
+  const key = `${path ?? ""}|${last ?? ""}`;
+  const shownKey = useRef<string | null>(null);
   useEffect(() => {
-    setData(undefined);
-    setError(false);
+    if (shownKey.current !== key) {
+      shownKey.current = key;
+      setData(undefined);
+      setError(false);
+    }
     if (!path) return;
     const r = ref(fbDb(), path);
     const timer = setTimeout(() => setData((d) => (d === undefined ? null : d)), 7000);
@@ -22,7 +29,7 @@ export function useValue<T>(path: string | null, last?: number) {
       (e) => { setError(true); setData(null); reportDbError(e); },
     );
     return () => { clearTimeout(timer); off(); };
-  }, [path, last, uid, reportDbError]);
+  }, [key, path, last, uid, reportDbError]);
   return { data, error };
 }
 

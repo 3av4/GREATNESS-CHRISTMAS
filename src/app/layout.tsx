@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#030817", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 // Cover the page before first paint when the intro is about to play (auto-expires if JS fails).
-const boot = `try{if(sessionStorage.getItem('gr_intro')!=='1')document.documentElement.classList.add('intro-pending');var l=localStorage.getItem('gr_lang');if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}}catch(e){}`;
+const boot = `try{if(sessionStorage.getItem('gr_intro')!=='1')document.documentElement.classList.add('intro-pending');var l=localStorage.getItem('gr_lang');if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}var p=JSON.parse(localStorage.getItem('gr_prefs')||'null');if(p){if(p.theme)document.documentElement.dataset.theme=p.theme;if(p.motion===false)document.documentElement.dataset.motion='off'}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
