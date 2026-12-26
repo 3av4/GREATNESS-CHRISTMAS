@@ -143,6 +143,10 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
             const mentioned = MEMBERS.filter((m) => m.id !== member.id && body.includes("@" + handleOf(m))).map((m) => m.id);
             if (mentioned.length) notify(mentioned, "mention", `@ ${member.nick}`, preview, url);
             if (reply?.memberId && reply.memberId !== member.id && !mentioned.includes(reply.memberId)) notify([reply.memberId], "reply", member.nick, preview, url);
+            // everyone else gets a plain "new message" notification (bell + phone push)
+            const handled = new Set([...mentioned, ...(reply?.memberId ? [reply.memberId] : [])]);
+            const rest = MEMBERS.map((m) => m.id).filter((id) => id !== member.id && !handled.has(id));
+            if (rest.length) notify(rest, "chat", `${member.nick} · ${room.title}`, preview, url);
           }
         }
       }
