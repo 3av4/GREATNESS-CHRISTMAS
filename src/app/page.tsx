@@ -4,6 +4,7 @@ import Logo from "@/components/Logo";
 import InstallButton from "@/components/InstallButton";
 import { useApp } from "@/components/AppProvider";
 import { useNews } from "@/lib/news";
+import { APP_VERSION } from "@/lib/releases";
 
 export default function Home() {
   const { tr } = useApp();
@@ -41,7 +42,7 @@ export default function Home() {
       </section>
       <footer className="muted mt-14 text-center text-sm">
         <p dir="ltr">GREATNESS — THE FROZEN LEGACY — A LEGEND IS NEVER FROZEN.</p>
-        <p className="mt-1">© {new Date().getFullYear()} العظمة</p>
+        <p className="mt-1">© {new Date().getFullYear()} العظمة · <span dir="ltr" className="chrome-text font-black">{APP_VERSION}</span></p>
       </footer>
     </>
   );
