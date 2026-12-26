@@ -170,11 +170,22 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
   const mentionQuery = /(?:^|\s)@([^\s@]*)$/.exec(text)?.[1];
   const suggestions = mentionQuery !== undefined && room.kind === "channel" ? MEMBERS.filter((m) => handleOf(m).startsWith(mentionQuery) || m.nickEn.toLowerCase().startsWith(mentionQuery.toLowerCase())) : [];
   const myLast = [...messages].reverse().find((m) => m.uid === uid);
+  // Who actually saw my last message — names, in the order they opened it (guests included).
+  const seenBy = useMemo(() => {
+    if (!myLast || room.kind === "dm") return [] as string[];
+    const stamp = myLast.createdAt;
+    return Object.entries(reads ?? {})
+      .filter(([k, v]) => k !== uid && !!v && typeof v === "object" && (v as { at: number }).at >= stamp)
+      .sort((a, b) => (a[1] as { at: number }).at - (b[1] as { at: number }).at)
+      .map(([, v]) => ((v as { name?: string }).name ?? "").trim())
+      .filter(Boolean);
+  }, [reads, myLast, room, uid]);
   const readLabel = () => {
     if (!myLast) return "";
-    if (room.kind === "dm") return Number(reads?.[room.other.id] ?? 0) >= myLast.createdAt ? tr("✓✓ مقروء", "✓✓ Read") : tr("✓ أُرسلت", "✓ Sent");
-    const seen = Object.entries(reads ?? {}).filter(([k, v]) => k !== uid && typeof v === "object" && v.at >= myLast.createdAt).length;
-    return seen ? `✓✓ ${tr("شاهدها", "Seen by")} ${seen}` : tr("✓ أُرسلت", "✓ Sent");
+    if (room.kind === "dm") return Number(reads?.[room.other.id] ?? 0) >= myLast.createdAt ? `✓✓ ${tr("قرأها", "Read by")} ${room.other.nick}` : tr("✓ أُرسلت", "✓ Sent");
+    if (!seenBy.length) return tr("✓ أُرسلت", "✓ Sent");
+    const MAX = 4;
+    return `✓✓ ${tr("تمت مشاهدة من", "Seen by")} ${seenBy.slice(0, MAX).join("، ")}${seenBy.length > MAX ? ` ${tr(`و ${seenBy.length - MAX} آخرين`, `+${seenBy.length - MAX}`)}` : ""}`;
   };
   const fmt = (t: number) => new Date(t).toLocaleTimeString(lang === "ar" ? "ar" : "en", { hour: "2-digit", minute: "2-digit" });
 
@@ -233,7 +244,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
                   {canModerate(m) && !mine && <button className="lg lg-sm" onClick={() => set(ref(fbDb(), `mutes/${m.uid}`), mutes?.[m.uid] ? null : { name: m.name, at: serverTimestamp() }).then(() => toast(tr("تم", "Done"))).catch(fail)}>🔇 {mutes?.[m.uid] ? tr("إلغاء الكتم", "Unmute") : tr("كتم", "Mute")}</button>}
                 </div>
               )}
-              {m.id === myLast?.id && <div className="muted mt-1 text-[.65rem]">{readLabel()}</div>}
+              {m.id === myLast?.id && <div className="muted mt-1 text-[.65rem]" title={seenBy.join("، ")}>{readLabel()}</div>}
             </div>
           );
         })}
