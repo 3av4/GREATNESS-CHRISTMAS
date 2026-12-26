@@ -5,16 +5,23 @@ import { useApp } from "@/components/AppProvider";
 import { CardFace, cardVars } from "@/components/MemberCard";
 import Customizer from "@/components/Customizer";
 import { RANKS, memberById } from "@/lib/members";
+import RankBadge from "@/components/streak/RankBadge";
+import { useRankings } from "@/lib/rank";
 import { ArrowLeft, ArrowRight, MessageCircle } from "lucide-react";
 import { InstagramIcon } from "@/components/icons";
 
 export default function ProfilePage() {
   const { id } = useParams<{ id: string }>();
   const { tr, lang, styleOf, member: me, mode, promptSignIn } = useApp();
+  const { messagePlace, streakPlace, streakOf } = useRankings();
   const m = memberById(id);
   if (!m) return <div className="glass panel text-center">{tr("العضو غير موجود.", "Member not found.")} <Link className="lg" href="/members">{tr("الأعضاء", "Members")}</Link></div>;
   const s = styleOf(m);
   const rank = RANKS[m.rank];
+  // podium emblems: the leader of each race wears one on his own profile
+  const msgP = messagePlace(m.id);
+  const pairP = (() => { const row = streakOf(m.id); return row && (row.days ?? 0) > 0 ? streakPlace(m.id) : 0; })();
+  const partner = (() => { const row = streakOf(m.id); if (!row) return ""; const pid = row.a === m.id ? row.b : row.a; const p = memberById(pid); return p ? (lang === "ar" ? p.nick : p.nickEn) : ""; })();
   const facts = [
     [tr("الاسم المستعار", "Nickname"), lang === "ar" ? m.nick : m.nickEn],
     [tr("الاسم الحقيقي", "Real name"), lang === "ar" ? m.real : m.realEn],
@@ -29,6 +36,8 @@ export default function ProfilePage() {
         <div className="glass panel">
           <h1 className="title" style={{ color: s.nameColor }}>{lang === "ar" ? m.nick : m.nickEn}</h1>
           <div className="my-2 flex flex-wrap items-center gap-2">
+            {msgP >= 1 && msgP <= 3 && <RankBadge place={msgP} label={tr("الأكثر رسائل", "Most messages")} />}
+            {pairP >= 1 && pairP <= 3 && <RankBadge place={pairP} label={`${tr("أعلى ستريك", "Top streak")}${partner ? ` · ${partner}` : ""}`} />}
             <span className="rank" style={{ background: rank.gradient }}>{rank.labelEn}</span>
             {m.isOwner && <span className="rank" style={{ background: RANKS.owner.gradient }}>OWNER</span>}
             <span>{[...m.badges, ...s.emblems].join(" ")}</span>

@@ -7,6 +7,7 @@ import { useApp } from "@/components/AppProvider";
 import { useChannels } from "@/lib/channels";
 import { MEMBERS, memberById } from "@/lib/members";
 import { STAGES, nextStageFor, partnerOf, stageFor, useChannelStreaks, useGroupStreak, useMessageCounts, useStreaks } from "@/lib/streak";
+import RankBadge from "@/components/streak/RankBadge";
 import StageArt from "@/components/streak/StageArt";
 
 /** Numbers roll up from zero instead of appearing frozen. */
@@ -164,6 +165,7 @@ export default function RankPage() {
                   <span className="pair-rank" data-top={i + 1}>{i + 1}</span>
                   <span className="tp-stage"><StageArt stage={stage} /></span>
                   <span className="tp-days"><b className="chrome-text">{s.days ?? 0}</b><span>{tr("يوم", "days")}</span></span>
+                  {i === 0 && <RankBadge place={1} label={tr("الأول", "#1")} compact />}
                 </div>
                 <div className="tp-people">
                   <PairPerson id={s.a} nick={nick(s.a)} real={real(s.a)} />
@@ -221,7 +223,7 @@ export default function RankPage() {
           <div className="muted mb-3 text-xs">{tr("عدد الرسائل المرسلة من كل عضو", "Messages sent by each member")}</div>
           <div className="board-list">
             {topMsg.map(({ m, n }, i) => (
-              <MessageRow key={m.id} m={m} n={n} i={i} best={bestMsg} grown={grown} lang={lang} />
+              <MessageRow key={m.id} m={m} n={n} i={i} best={bestMsg} grown={grown} lang={lang} label={tr("الأكثر رسائل", "Most messages")} />
             ))}
           </div>
         </div>
@@ -235,7 +237,7 @@ export default function RankPage() {
   );
 }
 
-function MessageRow({ m, n, i, best, grown, lang }: { m: (typeof MEMBERS)[number]; n: number; i: number; best: number; grown: boolean; lang: string }) {
+function MessageRow({ m, n, i, best, grown, lang, label }: { m: (typeof MEMBERS)[number]; n: number; i: number; best: number; grown: boolean; lang: string; label: string }) {
   const value = useCountUp(n);
   const pct = Math.max(2, Math.round((n / best) * 100));
   return (
@@ -243,7 +245,10 @@ function MessageRow({ m, n, i, best, grown, lang }: { m: (typeof MEMBERS)[number
       <span className="medal" data-top={i + 1}>{i + 1}</span>
       <Avatar id={m.id} size={40} />
       <span className="board-who">
-        <b style={{ color: m.style.nameColor }}>{lang === "ar" ? m.nick : m.nickEn}</b>
+        <span className="bw-line">
+          <b style={{ color: m.style.nameColor }}>{lang === "ar" ? m.nick : m.nickEn}</b>
+          {i === 0 && <RankBadge place={1} label={label} compact />}
+        </span>
         <em>{lang === "ar" ? m.real : m.realEn}</em>
       </span>
       <span className="board-bar"><i style={{ width: grown ? `${pct}%` : 0, background: m.style.nameColor, boxShadow: `0 0 14px ${m.style.nameColor}` }} /></span>
