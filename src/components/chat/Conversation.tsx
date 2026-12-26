@@ -21,6 +21,12 @@ export type Message = {
 };
 export type Room = { kind: "channel"; id: string; title: string; locked?: boolean } | { kind: "dm"; pair: string; other: Member; title: string };
 
+// anti-spam budget for the whole tab (shared by every room, survives a reload)
+const SPAM_WINDOW = 15000;
+const SPAM_GAP = 980;
+const SPAM_MAX = 7;
+const SPAM_KEY = "gr_spam_log";
+
 const EMOJI = "😀 😂 🤣 😊 😍 😎 🤔 😭 😡 🥶 🤝 👏 🙏 💪 👀 🔥 ❄️ ⚡ 👑 💎 ⭐ 🌙 ❤️ 💙 💔 ✅ ❌ 🎉 🎤 🎮 ⚽ 🕊️".split(" ");
 const QUICK = ["❄️", "❤️", "😂", "🔥", "👑", "👍"];
 export const handleOf = (m: Member) => m.nick.split(" / ")[0];
@@ -102,20 +108,34 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
     setLoadingOlder(false);
   }, [count, limit]);
 
-  // a hard spam limit: no flooding, no double-taps
-  const sendLog = useRef<number[]>([]);
+  // a hard spam limit: no flooding, no double-taps.
+  // 1.4x stricter than the first version (700 ms / 10 per 15 s -> 980 ms / 7 per 15 s), and the
+  // log is kept in sessionStorage so reloading the tab does not give a fresh allowance.
+  const sendLog = useRef<number[] | null>(null);
   const spamCheck = () => {
     const now = Date.now();
-    sendLog.current = sendLog.current.filter((t) => now - t < 15000);
-    if (sendLog.current.length && now - sendLog.current[sendLog.current.length - 1] < 700) {
-      toast(tr("على راحتك… لا ترسل بسرعة.", "Easy… don't flood."));
+    if (sendLog.current === null) {
+      let saved: number[] = [];
+      try {
+        const raw = JSON.parse(sessionStorage.getItem(SPAM_KEY) ?? "[]") as unknown;
+        if (Array.isArray(raw)) saved = raw.filter((t): t is number => typeof t === "number" && Number.isFinite(t));
+      } catch { saved = []; }
+      sendLog.current = saved;
+    }
+    const log = sendLog.current.filter((t) => now - t < SPAM_WINDOW);
+    sendLog.current = log;
+    const last = log[log.length - 1];
+    if (last !== undefined && now - last < SPAM_GAP) {
+      toast(tr("اسكت تراك أشغلتنا… على راحتك شوية.", "Quiet — you're flooding us. Slow down."));
       return false;
     }
-    if (sendLog.current.length >= 10) {
-      toast(tr("حد الرسائل: 10 كل 15 ثانية.", "Limit: 10 messages per 15 seconds."));
+    if (log.length >= SPAM_MAX) {
+      toast(tr(`اسكت تراك أشغلتنا. حد الرسائل: ${SPAM_MAX} كل ${SPAM_WINDOW / 1000} ثانية.`,
+        `Quiet — you're flooding us. Limit: ${SPAM_MAX} messages per ${SPAM_WINDOW / 1000} seconds.`));
       return false;
     }
-    sendLog.current.push(now);
+    log.push(now);
+    try { sessionStorage.setItem(SPAM_KEY, JSON.stringify(log)); } catch { /* private mode */ }
     return true;
   };
 

@@ -115,8 +115,11 @@ a message leaderboard. The page is `/streak`, labelled **الترتيب** in the
 - **Only the newest 20 messages are loaded per chat**; scrolling to the top fetches the previous
   page (`limit` in `Conversation.tsx`, `limitToLast`) and the scroll position is preserved. Growing
   the limit never blanks the list (`useValue` only clears on a *path* change).
-- **Spam limit**: one message per 700 ms and at most **10 messages per 15 s** per room, enforced in
-  `spamCheck` before anything is written; the toast explains the limit.
+- **Spam limit**: one message per **980 ms** and at most **7 messages per 15 s**, enforced in
+  `spamCheck` before anything is written (`SPAM_GAP` / `SPAM_MAX` / `SPAM_WINDOW`). The budget is
+  shared by the whole tab and kept in `sessionStorage.gr_spam_log`, so switching rooms or reloading
+  the page does not hand out a fresh allowance; the toast says **«اسكت تراك أشغلتنا»** and states
+  the limit.
 - **Language lives in الإعدادات** (Account → التفضيلات); the floating corner only has the bell.
 - Every new message in a channel notifies the other members (in-app bell + Web Push); a direct
   message notifies the recipient. Mentions and replies keep their own, more specific notice.
