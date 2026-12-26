@@ -193,6 +193,23 @@
         }
       }
     },
+    "channelStreaks": {
+      ".read": true,
+      "$cid": {
+        ".write": "auth != null && root.child('memberUids').child(auth.uid).exists()",
+        "days": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 24"
+        },
+        "sent": {
+          "$mid": {
+            ".validate": "newData.isString() && newData.val().length === 10"
+          }
+        }
+      }
+    },
     "groupStreak": {
       ".read": true,
       ".write": "auth != null && root.child('memberUids').child(auth.uid).exists()",

@@ -44,24 +44,24 @@ type Line = { ar: string; en: string };
 
 const STATUS: Record<Stage["id"], Line[]> = {
   spark: [
-    { ar: "أنا شرارة صغيرة… كل رسالة بينكم تكبّرني.", en: "I'm a small spark — every message between you two makes me bigger." },
-    { ar: "أول يوم معكم. لا تتركوني أبرد.", en: "First day with you. Don't let me go cold." },
+    { ar: "أول يوم… خلينا نكمّل.", en: "Day zero… let's keep this going." },
+    { ar: "أنا صغير بس موجود. لا تنسوني.", en: "I'm small but I'm here. Don't forget me." },
   ],
   flame: [
-    { ar: "ثلاثة أيام… صرت أدفى شوي.", en: "Three days in — I'm getting warmer." },
-    { ar: "لهب صغير بس ثابت. عاجبني.", en: "A small, steady flame. I like it." },
+    { ar: "صرنا نكبر شوي شوي.", en: "We're growing, bit by bit." },
+    { ar: "الجو صار أدفى بينكم.", en: "Things are warmer between you two." },
   ],
   blaze: [
-    { ar: "عشرة أيام… صرت أستعير.", en: "Ten days… I blaze now." },
-    { ar: "صرت أقوى من أول يوم بمرات.", en: "I'm many times stronger than day one." },
+    { ar: "عشرة أيام… صرنا نلتهب.", en: "Ten days… we're blazing now." },
+    { ar: "الحرّ صار واضح، ما أحد يطفيني.", en: "The heat is real — nobody puts me out." },
   ],
   frostfire: [
-    { ar: "شهر كامل. لهب الصقيع ما ينطفي بسهولة.", en: "A whole month. Frostfire doesn't go out easily." },
-    { ar: "بارد من برّا، مشتعل من جوّا. مثلكم.", en: "Cold outside, burning inside. Like you two." },
+    { ar: "شهر كامل. البرد ما يوقفنا.", en: "A full month. The cold doesn't stop us." },
+    { ar: "بارد من برّا، مشتعل من جوّا.", en: "Cold outside, burning inside." },
   ],
   eternal: [
-    { ar: "مئة يوم… صرت أسطورة. وبعدني جوعان.", en: "A hundred days… I'm a legend now. Still hungry though." },
-    { ar: "الأسطورة الخالدة ما تُنسى، مثل ستريككم.", en: "An eternal legend isn't forgotten — just like your streak." },
+    { ar: "مئة يوم… صرنا ذكرى.", en: "A hundred days… we became a memory." },
+    { ar: "ما في شي يوقفنا هلق.", en: "Nothing stops us now." },
   ],
 };
 

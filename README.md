@@ -56,28 +56,35 @@ pages reference exists, so nothing renders as a broken link.
 - Images uploaded from the admin/chat composer keep their transparency (`src/lib/image.ts` encodes
   WebP with alpha, with a PNG fallback).
 
-## Streak 2.0
-A competitive social layer: streaks between two members, a group tier and a message leaderboard.
+## Ranking (الترتيب — Streak 2.0)
+A competitive social layer: streaks for every conversation (private **and** public), a group tier and
+a message leaderboard. The page is `/streak`, labelled **الترتيب** in the navigation.
 
 - **Stage artwork** lives in `public/streak/` (`01_spark` → `05_eternal`). The files are the official
   uploads, only re-encoded **losslessly** (pixel-identical, 5.3 MB → 0.45 MB).
-- Stages: **1 → 3 → 10 → 30 → 100** days (`STAGES` in `src/lib/streak.ts`).
-- A pair streak (`streaks/{pairKey}`) starts at day 1 the first day both members write to each other,
-  then grows one day per calendar day (UTC) in which both wrote. The group tier
-  (`groupStreak`) counts consecutive active days in the channels, and `messageCounts/{memberId}`
-  feeds the **Top Messages** board.
-- Page: `/streak` (hero + the five stages + your streaks with progress to the next stage + the three
-  tiers). It is in the main navigation.
-- **The mascot** (`src/components/streak/StreakMascot.tsx`) lives inside every private chat that has
-  a streak: it drifts, dodges the cursor, can be dragged/thrown, and speaks a rotating line every
-  ~22 s (a fixed, logical loop — see `src/lib/mascot.ts`).
-- **Tap it once** → its card: stage, days, partner, and a field to **name it** (`streaks/{pair}/name`,
-  so both members see the same name).
-- **Shoo it away** → it escapes the chat (`localStorage.gr_mascot_escaped`) and floats around *every*
-  page; tapping it there takes you back to its own private chat, which is the only place it returns
-  home. While it is out, its chat shows a hint instead of the mascot.
-- Rules: `streaks`, `groupStreak` and `messageCounts` are world-readable and writable only by
-  members (`memberUids` mapping). **Publish `database.rules.json`.**
+- Stages have **no poetic names** — they are `المرحلة 1…5` / `Stage 1…5` (`STAGES` in
+  `src/lib/streak.ts`): **0 → 3 → 10 → 30 → 100** days.
+- **Day 0, not day 1**: a streak lights up the moment two people have written to each other. A pair
+  streak (`streaks/{pairKey}`) starts at `days = 0` on the first day **both** members wrote, then
+  grows one day per calendar day (UTC) in which both wrote again; a missed day resets it to 0.
+- **Public channels have their own streak** (`channelStreaks/{channelId}`): a day counts as soon as
+  **two different members** wrote in that channel that day, counted exactly like a DM streak.
+- The group tier (`groupStreak`) counts consecutive active days in the channels, and
+  `messageCounts/{memberId}` feeds the **أكثر رسائل / Top Messages** board.
+- The page shows: the five stages, **your streaks** (with each partner's full name and photo), the
+  **أعلى الستريك / Top Streaks** cards (both members' photos + full names + a lit stage between
+  them), channel streaks, the group tier, and an animated leaderboard whose bars grow and whose
+  numbers count up (`useCountUp` / `boardIn` / `barShine` in `globals.css`).
+- **The mascot** (`src/components/streak/StreakMascot.tsx`) lives inside every chat that has a streak
+  (DMs and channels): it never stands still — it drifts on a wander curve, dodges the cursor, can be
+  dragged/thrown, and speaks a rotating line every ~22 s (`src/lib/mascot.ts`).
+- **Tap it once** → its card: stage, days, chat, and a field to **name it**
+  (`streaks/{pair}/name`, `channelStreaks/{channelId}/name`, so everyone in that chat sees the name).
+- **Shoo it away** → it escapes (`localStorage.gr_mascot_escaped` = `pair:<key>` or
+  `channel:<id>`) and floats around *every* page; tapping it there takes you back to its own chat,
+  which is the only place it returns home. While it is out, its chat shows a hint instead.
+- Rules: `streaks`, `channelStreaks`, `groupStreak` and `messageCounts` are world-readable and
+  writable only by members (`memberUids` mapping). **Publish `database.rules.json`.**
 
 ## Chat notifications (green dot + phone push)
 - Every new message in a channel notifies the other members (in-app bell + Web Push); a direct

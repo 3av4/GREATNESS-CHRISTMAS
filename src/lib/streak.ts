@@ -3,15 +3,18 @@ import { ref, runTransaction } from "firebase/database";
 import { fbDb } from "./firebase";
 import { entries, useValue } from "./hooks";
 
-/** The five legendary stages of a streak (artwork comes from the official upload, unchanged). */
+/**
+ * The five legendary stages of a streak (artwork comes from the official upload, unchanged).
+ * The stages have no poetic names — they are simply المرحلة 1…5.
+ */
 export type Stage = { id: "spark" | "flame" | "blaze" | "frostfire" | "eternal"; days: number; img: string; ar: string; en: string; glow: string };
 
 export const STAGES: Stage[] = [
-  { id: "spark", days: 1, img: "/streak/01_spark.webp", ar: "شرارة", en: "Spark", glow: "#5abaff" },
-  { id: "flame", days: 3, img: "/streak/02_flame.webp", ar: "لهب", en: "Flame", glow: "#63c8ff" },
-  { id: "blaze", days: 10, img: "/streak/03_blaze.webp", ar: "استعار", en: "Blaze", glow: "#7fd4ff" },
-  { id: "frostfire", days: 30, img: "/streak/04_frostfire.webp", ar: "لهب الصقيع", en: "Frostfire", glow: "#9fe6ff" },
-  { id: "eternal", days: 100, img: "/streak/05_eternal.webp", ar: "الأسطورة الخالدة", en: "Eternal Legend", glow: "#c8f2ff" },
+  { id: "spark", days: 0, img: "/streak/01_spark.webp", ar: "المرحلة 1", en: "Stage 1", glow: "#5abaff" },
+  { id: "flame", days: 3, img: "/streak/02_flame.webp", ar: "المرحلة 2", en: "Stage 2", glow: "#63c8ff" },
+  { id: "blaze", days: 10, img: "/streak/03_blaze.webp", ar: "المرحلة 3", en: "Stage 3", glow: "#7fd4ff" },
+  { id: "frostfire", days: 30, img: "/streak/04_frostfire.webp", ar: "المرحلة 4", en: "Stage 4", glow: "#9fe6ff" },
+  { id: "eternal", days: 100, img: "/streak/05_eternal.webp", ar: "المرحلة 5", en: "Stage 5", glow: "#c8f2ff" },
 ];
 
 export const stageFor = (days: number): Stage => STAGES.filter((s) => days >= s.days).pop() ?? STAGES[0];
@@ -22,6 +25,9 @@ export type Streak = {
   lastDay?: string; sentA?: string; sentB?: string;
   name?: string; namedBy?: string; startedAt?: number; updatedAt?: number;
 };
+
+/** A streak that belongs to a public channel (the whole channel shares it). */
+export type ChannelStreak = { id: string; days: number; lastDay?: string; sent?: Record<string, string>; name?: string };
 
 /** Stable, order-independent key for a pair of members. */
 export const pairKeyOf = (x: string, y: string) => [x, y].sort().join("_");
@@ -34,6 +40,12 @@ export function useStreaks() {
   const { data, error } = useValue<StreakMap>("streaks");
   const streaks = (entries<Omit<Streak, "id">>(data) as Streak[]).filter((s) => s.a && s.b).sort((x, y) => (y.days ?? 0) - (x.days ?? 0));
   return { streaks, loading: data === undefined, error };
+}
+
+export function useChannelStreaks() {
+  const { data } = useValue<Record<string, Omit<ChannelStreak, "id">>>("channelStreaks");
+  const streaks = entries<Omit<ChannelStreak, "id">>(data) as ChannelStreak[];
+  return { streaks, loading: data === undefined };
 }
 
 export function useGroupStreak() {
@@ -52,8 +64,8 @@ export function bumpMessages(memberId: string) {
 }
 
 /**
- * A pair streak grows by one day when *both* members wrote to each other on the same day.
- * The first day is day 1, as soon as the two have exchanged a message.
+ * A pair streak starts at **day 0** the first day both members write to each other, then grows one
+ * day per calendar day (UTC) in which both wrote again. A missed day resets it back to 0.
  */
 export function touchPairStreak(me: string, other: string) {
   if (!me || !other || me === other) return;
@@ -67,7 +79,28 @@ export function touchPairStreak(me: string, other: string) {
     const next = { ...s, a, b, [field]: today, updatedAt: Date.now() } as typeof s;
     const bothToday = next.sentA === today && next.sentB === today;
     if (bothToday && s.lastDay !== today) {
-      next.days = s.lastDay === dayKey(-1) ? (s.days ?? 0) + 1 : 1;
+      next.days = !s.lastDay ? 0 : s.lastDay === dayKey(-1) ? (s.days ?? 0) + 1 : 0;
+      next.lastDay = today;
+    }
+    return next;
+  }).catch(() => {});
+}
+
+/** A channel streak starts at day 0 once two different members write in that channel on one day. */
+export function touchChannelStreak(channelId: string, me: string) {
+  if (!channelId || !me) return;
+  const today = dayKey();
+  const yesterday = dayKey(-1);
+  runTransaction(ref(fbDb(), `channelStreaks/${channelId}`), (cur: Omit<ChannelStreak, "id"> | null) => {
+    const s = cur ?? { days: 0, lastDay: "", sent: {} };
+    const sent: Record<string, string> = { ...(s.sent ?? {}) };
+    if (sent[me] === today) return s;
+    sent[me] = today;
+    // keep today's and yesterday's senders only, so the node stays tiny
+    const kept = Object.fromEntries(Object.entries(sent).filter(([, d]) => d === today || d === yesterday));
+    const next = { ...s, sent: kept, updatedAt: Date.now() } as typeof s & { updatedAt: number };
+    if (Object.values(kept).filter((d) => d === today).length >= 2 && s.lastDay !== today) {
+      next.days = !s.lastDay ? 0 : s.lastDay === yesterday ? (s.days ?? 0) + 1 : 0;
       next.lastDay = today;
     }
     return next;
@@ -85,9 +118,8 @@ export function touchGroupStreak() {
   }).catch(() => {});
 }
 
-export function renameMascot(pairKey: string, name: string, by: string) {
-  return runTransaction(ref(fbDb(), `streaks/${pairKey}`), (cur: Omit<Streak, "id"> | null) => {
-    if (!cur) return cur;
-    return { ...cur, name: name.slice(0, 24), namedBy: by };
-  });
-}
+export const renamePair = (key: string, name: string, by: string) =>
+  runTransaction(ref(fbDb(), `streaks/${key}`), (cur: Omit<Streak, "id"> | null) => (cur ? { ...cur, name: name.slice(0, 24), namedBy: by } : cur));
+
+export const renameChannel = (id: string, name: string, by?: string) =>
+  runTransaction(ref(fbDb(), `channelStreaks/${id}`), (cur: Omit<ChannelStreak, "id"> | null) => (cur ? { ...cur, name: name.slice(0, 24), ...(by ? { namedBy: by } : {}) } : cur));

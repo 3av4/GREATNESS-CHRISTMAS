@@ -1,35 +1,83 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 import Link from "next/link";
-import { Flame, MessagesSquare, Trophy, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Flame, Hash, MessagesSquare, Trophy, Users } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { useChannels } from "@/lib/channels";
 import { MEMBERS, memberById } from "@/lib/members";
-import { STAGES, nextStageFor, partnerOf, stageFor, useGroupStreak, useMessageCounts, useStreaks } from "@/lib/streak";
+import { STAGES, nextStageFor, partnerOf, stageFor, useChannelStreaks, useGroupStreak, useMessageCounts, useStreaks } from "@/lib/streak";
 
-export default function StreakPage() {
+/** Numbers roll up from zero instead of appearing frozen. */
+function useCountUp(n: number, ms = 900) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const start = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, (t - start) / ms);
+      setV(Math.round(n * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [n, ms]);
+  return v;
+}
+
+/** Bars stay at zero for one frame, then glide to their value. */
+function useGrown() {
+  const [on, setOn] = useState(false);
+  useEffect(() => { const t = requestAnimationFrame(() => setOn(true)); return () => cancelAnimationFrame(t); }, []);
+  return on;
+}
+
+function Avatar({ id, size = 44 }: { id: string; size?: number }) {
+  const m = memberById(id);
+  if (!m) return <span className="lb-avatar ghost" style={{ width: size, height: size }}>{id.slice(-2)}</span>;
+  return (
+    <span className="lb-avatar" style={{ width: size, height: size, borderColor: m.style.borderColor }}>
+      <img src={m.image} alt={m.nick} />
+    </span>
+  );
+}
+
+export default function RankPage() {
   const { tr, lang, member } = useApp();
   const { streaks, loading } = useStreaks();
+  const { streaks: channelStreaks } = useChannelStreaks();
+  const channels = useChannels();
   const group = useGroupStreak();
   const { counts } = useMessageCounts();
+  const grown = useGrown();
 
-  const mine = member ? streaks.filter((s) => s.a === member.id || s.b === member.id) : [];
-  const top = [...streaks].sort((a, b) => (b.days ?? 0) - (a.days ?? 0)).slice(0, 5);
-  const topMsg = MEMBERS.map((m) => ({ m, n: counts[m.id] ?? 0 })).sort((a, b) => b.n - a.n).slice(0, 8);
-  const bestMsg = topMsg[0]?.n || 1;
   const nick = (id: string) => {
     const m = memberById(id);
     return m ? (lang === "ar" ? m.nick : m.nickEn) : id;
   };
+  const real = (id: string) => {
+    const m = memberById(id);
+    return m ? (lang === "ar" ? m.real : m.realEn) : "";
+  };
+
+  const mine = member ? streaks.filter((s) => s.a === member.id || s.b === member.id) : [];
+  const top = [...streaks].sort((a, b) => (b.days ?? 0) - (a.days ?? 0)).slice(0, 6);
+  const topDays = Math.max(1, top[0]?.days ?? 0);
+  const topMsg = MEMBERS.map((m) => ({ m, n: counts[m.id] ?? 0 })).sort((a, b) => b.n - a.n).slice(0, 8);
+  const bestMsg = Math.max(1, topMsg[0]?.n ?? 0);
+  const myChannels = channelStreaks
+    .map((c) => ({ ...c, ch: channels.find((x) => x.id === c.id) }))
+    .sort((a, b) => (b.days ?? 0) - (a.days ?? 0));
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-5xl">
       {/* ---------- hero ---------- */}
-      <header className="mb-6 text-center">
+      <header className="mb-5 text-center">
         <p className="kicker">GREATNESS 2.0</p>
-        <h1 className="title chrome-text">STREAK</h1>
+        <h1 className="title chrome-text">{tr("الترتيب", "RANKING")}</h1>
         <p className="muted mx-auto mt-1 max-w-md text-sm">
-          {tr("كل يوم تكتبون فيه لبعض، الشرارة تكبر. خمس مراحل، ومكان واحد للأبطال.",
-              "Every day you write to each other the spark grows. Five stages, one place for the champions.")}
+          {tr("الستريك يشتعل من أول يوم تتبادلون فيه رسالتين — والشاتات العامة عندها ستريك مثل الخاص.",
+              "A streak lights up on day zero, the first day you both write — public channels get one too.")}
         </p>
       </header>
 
@@ -38,20 +86,20 @@ export default function StreakPage() {
           <div key={s.id} className="stage-card" data-active={mine.some((x) => stageFor(x.days ?? 0).id === s.id)}>
             <img src={s.img} alt={lang === "ar" ? s.ar : s.en} />
             <b style={{ color: s.glow }}>{lang === "ar" ? s.ar : s.en}</b>
-            <span>{i === 0 ? tr("يوم 1", "Day 1") : tr(`${s.days} يوم`, `${s.days} days`)}</span>
+            <span>{i === 0 ? tr("يوم 0", "Day 0") : tr(`${s.days} يوم`, `${s.days} days`)}</span>
           </div>
         ))}
       </div>
 
       {/* ---------- my streaks ---------- */}
-      <section className="mt-6">
+      <section className="mt-7">
         <h2 className="mb-3 flex items-center gap-2 text-xl font-black"><Flame size={18} strokeWidth={2.4} /> {tr("ستريكك", "Your streaks")}</h2>
         {!member && <div className="glass panel muted text-center text-sm">{tr("سجّل الدخول لحسابك عشان تشوف ستريكك.", "Sign in to see your streak.")}</div>}
         {member && loading && <div className="glass panel muted text-center text-sm">…</div>}
         {member && !loading && !mine.length && (
           <div className="glass panel muted text-center text-sm">
-            {tr("ما عندك ستريك بعد — ابعت رسالة خاصة لأي عضو وخلوه يرد عليك، وبيطلع ستريككم من اليوم الأول.",
-                "No streak yet — send a member a direct message, get a reply, and day one starts.")}
+            {tr("ما عندك ستريك بعد — ابعت رسالة لأي عضو وخلوه يرد، والستريك بيشتعل من يوم 0.",
+                "No streak yet — message a member, get a reply, and it lights up at day 0.")}
           </div>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -65,17 +113,18 @@ export default function StreakPage() {
               <article key={s.id} className="streak-card">
                 <img className="art" src={stage.img} alt="" />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-2">
-                    <div className="days"><b className="chrome-text">{days}</b><span>{tr("يوم", "days")}</span></div>
-                    <div className="min-w-0">
-                      <div className="truncate font-black">{s.name || (lang === "ar" ? stage.ar : stage.en)}</div>
-                      <div className="muted truncate text-xs">{tr("مع", "with")} {nick(partner)}</div>
+                  <div className="mb-1 flex items-center gap-2">
+                    <Avatar id={partner} size={38} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-black">{nick(partner)}</div>
+                      <div className="muted truncate text-[.7rem]">{real(partner)}</div>
                     </div>
+                    <div className="days"><b className="chrome-text">{days}</b><span>{tr("يوم", "d")}</span></div>
                   </div>
-                  <div className="streak-bar"><i style={{ width: `${pct}%` }} /></div>
+                  <div className="streak-bar"><i style={{ width: grown ? `${pct}%` : 0 }} /></div>
                   <div className="muted mt-1 flex items-center justify-between gap-2 text-[.68rem]">
-                    <span>{lang === "ar" ? stage.ar : stage.en}</span>
-                    <span>{next ? tr(`بعد ${next.days - days} يوم → ${lang === "ar" ? next.ar : next.en}`, `${next.days - days} to ${next.en}`) : tr("وصلت النهاية", "Max stage")}</span>
+                    <span>{lang === "ar" ? stage.ar : stage.en}{s.name ? ` · ${s.name}` : ""}</span>
+                    <span>{next ? tr(`${next.days - days} يوم → ${lang === "ar" ? next.ar : next.en}`, `${next.days - days} → ${next.en}`) : tr("النهاية", "Max")}</span>
                   </div>
                   <Link className="lg lg-sm mt-2" href={`/chat?dm=${partner}`}>{tr("افتح الشات", "Open chat")}</Link>
                 </div>
@@ -85,55 +134,104 @@ export default function StreakPage() {
         </div>
       </section>
 
-      {/* ---------- tiers ---------- */}
+      {/* ---------- top streaks ---------- */}
       <section className="mt-8">
-        <h2 className="mb-3 flex items-center gap-2 text-xl font-black"><Trophy size={18} strokeWidth={2.4} /> {tr("التصنيفات", "Tiers")}</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="glass panel">
-            <h3 className="mb-1 flex items-center gap-2 font-black"><Flame size={16} strokeWidth={2.4} /> {tr("أعلى الستريك", "Top Streaks")}</h3>
-            <div className="muted mb-2 text-xs">{tr("أطول ستريك لكل ثنائي", "Longest streak per pair")}</div>
-            {!top.length && <p className="muted text-sm">{tr("لا أرقام بعد.", "No numbers yet.")}</p>}
-            {top.map((s, i) => (
-              <div key={s.id} className="tier-row">
-                <span className="medal" data-top={i + 1}>{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate"><b>{nick(s.a)}</b> <span className="muted">×</span> <b>{nick(s.b)}</b>
-                  {s.name && <span className="muted"> · {s.name}</span>}</span>
-                <b className="whitespace-nowrap">{s.days ?? 0} {tr("يوم", "d")}</b>
-              </div>
-            ))}
-          </div>
+        <h2 className="mb-3 flex items-center gap-2 text-xl font-black"><Trophy size={18} strokeWidth={2.4} /> {tr("أعلى الستريك", "Top Streaks")}</h2>
+        {!top.length && <div className="glass panel muted text-center text-sm">{tr("لا أرقام بعد.", "No numbers yet.")}</div>}
+        <div className="grid gap-3 md:grid-cols-2">
+          {top.map((s, i) => {
+            const stage = stageFor(s.days ?? 0);
+            const pct = Math.round(((s.days ?? 0) / topDays) * 100);
+            return (
+              <article key={s.id} className="top-pair" style={{ borderColor: i === 0 ? stage.glow : undefined }}>
+                <span className="pair-rank" data-top={i + 1}>{i + 1}</span>
+                <div className="pair-people">
+                  <span className="pair-face"><Avatar id={s.a} size={46} /><b>{nick(s.a)}</b><em>{real(s.a)}</em></span>
+                  <span className="pair-flame"><img src={stage.img} alt="" /><Flame size={11} strokeWidth={3} /></span>
+                  <span className="pair-face"><Avatar id={s.b} size={46} /><b>{nick(s.b)}</b><em>{real(s.b)}</em></span>
+                </div>
+                <div className="pair-days">
+                  <b className="chrome-text">{s.days ?? 0}</b>
+                  <span>{tr("يوم", "days")}</span>
+                </div>
+                <div className="pair-bar"><i style={{ width: grown ? `${pct}%` : 0, background: stage.glow }} /></div>
+                {s.name && <div className="pair-name">{s.name}</div>}
+              </article>
+            );
+          })}
+        </div>
+      </section>
 
-          <div className="glass panel">
-            <h3 className="mb-1 flex items-center gap-2 font-black"><Users size={16} strokeWidth={2.4} /> {tr("ستريك المجموعة", "Group Streak")}</h3>
-            <div className="muted mb-3 text-xs">{tr("أطول سلسلة أيام فيها نشاط في القنوات", "Longest run of active days in the channels")}</div>
-            <div className="tier-big">
-              <b className="num chrome-text">{group.days}</b>
-              <div>
-                <div className="font-black">{tr("الأيام الحالية", "Current days")}</div>
-                <div className="muted text-xs">{tr("أفضل رقم", "Best")}: {group.best}</div>
-              </div>
+      {/* ---------- channel streaks ---------- */}
+      <section className="mt-8">
+        <h2 className="mb-3 flex items-center gap-2 text-xl font-black"><Hash size={18} strokeWidth={2.4} /> {tr("ستريك القنوات", "Channel streaks")}</h2>
+        {!myChannels.length && <div className="glass panel muted text-center text-sm">{tr("القنوات ما عندها ستريك بعد — رسالتين من عضوين وشعلّتها بتضوي.", "No channel streak yet — two members, two messages, and it lights up.")}</div>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {myChannels.map((c) => {
+            const stage = stageFor(c.days ?? 0);
+            return (
+              <Link key={c.id} href={`/chat?c=${c.id}`} className="streak-card channel">
+                <img className="art" src={stage.img} alt="" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-black"># {lang === "ar" ? c.ch?.name ?? c.id : c.ch?.nameEn || c.ch?.name || c.id}</div>
+                  <div className="muted text-[.7rem]">{lang === "ar" ? stage.ar : stage.en}{c.name ? ` · ${c.name}` : ""}</div>
+                </div>
+                <div className="days"><b className="chrome-text">{c.days ?? 0}</b><span>{tr("يوم", "d")}</span></div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ---------- group streak ---------- */}
+      <section className="mt-8">
+        <div className="glass panel">
+          <h3 className="mb-1 flex items-center gap-2 font-black"><Users size={16} strokeWidth={2.4} /> {tr("ستريك المجموعة", "Group Streak")}</h3>
+          <div className="muted mb-3 text-xs">{tr("أطول سلسلة أيام فيها نشاط في القنوات", "Longest run of active days in the channels")}</div>
+          <div className="tier-big">
+            <b className="num chrome-text">{group.days}</b>
+            <div>
+              <div className="font-black">{tr("الأيام الحالية", "Current days")}</div>
+              <div className="muted text-xs">{tr("أفضل رقم", "Best")}: {group.best}</div>
             </div>
           </div>
+        </div>
+      </section>
 
-          <div className="glass panel md:col-span-2">
-            <h3 className="mb-1 flex items-center gap-2 font-black"><MessagesSquare size={16} strokeWidth={2.4} /> {tr("الأكثر رسائل", "Top Messages")}</h3>
-            <div className="muted mb-2 text-xs">{tr("عدد الرسائل المرسلة من كل عضو", "Messages sent by each member")}</div>
+      {/* ---------- top messages ---------- */}
+      <section className="mt-8">
+        <div className="glass panel board">
+          <h3 className="mb-1 flex items-center gap-2 font-black"><MessagesSquare size={16} strokeWidth={2.4} /> {tr("أكثر رسائل", "Top Messages")}</h3>
+          <div className="muted mb-3 text-xs">{tr("عدد الرسائل المرسلة من كل عضو", "Messages sent by each member")}</div>
+          <div className="board-list">
             {topMsg.map(({ m, n }, i) => (
-              <div key={m.id} className="tier-row">
-                <span className="medal" data-top={i + 1}>{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate font-bold" style={{ color: m.style.nameColor }}>{lang === "ar" ? m.nick : m.nickEn}</span>
-                <div className="streak-bar !mt-0 w-24"><i style={{ width: `${Math.round((n / bestMsg) * 100)}%` }} /></div>
-                <b className="w-12 text-end whitespace-nowrap">{n}</b>
-              </div>
+              <MessageRow key={m.id} m={m} n={n} i={i} best={bestMsg} grown={grown} lang={lang} />
             ))}
           </div>
         </div>
       </section>
 
       <p className="muted mt-6 text-center text-xs">
-        {tr("الستريك يزيد يوماً واحداً كل يوم تكتبون فيه لبعض. المراحل: 1 → 3 → 10 → 30 → 100 يوم.",
-            "A streak grows one day each day you both write. Stages: 1 → 3 → 10 → 30 → 100 days.")}
+        {tr("الستريك يزيد يوماً واحداً كل يوم تكتبون فيه لبعض، ويبدأ من 0. المراحل: 0 → 3 → 10 → 30 → 100 يوم.",
+            "A streak grows one day each day you both write, and starts at 0. Stages: 0 → 3 → 10 → 30 → 100 days.")}
       </p>
+    </div>
+  );
+}
+
+function MessageRow({ m, n, i, best, grown, lang }: { m: (typeof MEMBERS)[number]; n: number; i: number; best: number; grown: boolean; lang: string }) {
+  const value = useCountUp(n);
+  const pct = Math.max(2, Math.round((n / best) * 100));
+  return (
+    <div className="board-row" data-top={i + 1} style={{ animationDelay: `${i * 70}ms` }}>
+      <span className="medal" data-top={i + 1}>{i + 1}</span>
+      <Avatar id={m.id} size={40} />
+      <span className="board-who">
+        <b style={{ color: m.style.nameColor }}>{lang === "ar" ? m.nick : m.nickEn}</b>
+        <em>{lang === "ar" ? m.real : m.realEn}</em>
+      </span>
+      <span className="board-bar"><i style={{ width: grown ? `${pct}%` : 0, background: m.style.nameColor, boxShadow: `0 0 14px ${m.style.nameColor}` }} /></span>
+      <b className="board-num chrome-text">{value}</b>
     </div>
   );
 }
