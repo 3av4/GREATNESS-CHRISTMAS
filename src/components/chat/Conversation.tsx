@@ -8,8 +8,11 @@ import { compressImage, compressPhoto } from "@/lib/image";
 import { MEMBERS, memberById, type Member } from "@/lib/members";
 import { notify } from "@/lib/notify";
 import { MAX_STICKER_CHARS, STICKER_MAX_PX, isStickerImage, useStickers } from "@/lib/stickers";
+import { useEscapedPair } from "@/lib/mascot";
+import { bumpMessages, pairKeyOf, touchGroupStreak, touchPairStreak, useStreaks } from "@/lib/streak";
+import StreakMascot from "@/components/streak/StreakMascot";
 import { useApp } from "@/components/AppProvider";
-import { Check, CheckCheck, ImagePlus, Lock, Menu, Pencil, Pin, PinOff, Reply, Search, Send, Smile, Sticker, Trash2, VolumeX, X } from "lucide-react";
+import { Check, CheckCheck, Flame, ImagePlus, Lock, Menu, Pencil, Pin, PinOff, Reply, Search, Send, Smile, Sticker, Trash2, VolumeX, X } from "lucide-react";
 
 export type Message = {
   id: string; uid: string; memberId?: string; name: string; text?: string; image?: string; sticker?: string;
@@ -40,6 +43,11 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
   const { data: reads } = useValue<Record<string, number | { name: string; at: number }>>(ready ? readsPath : null);
   const { data: mutes } = useValue<Record<string, unknown>>(user ? "mutes" : null);
   const { stickers } = useStickers();
+  const { streaks } = useStreaks();
+  const escaped = useEscapedPair();
+  const dmPairKey = room.kind === "dm" && member ? pairKeyOf(member.id, room.other.id) : null;
+  const dmStreak = dmPairKey ? streaks.find((s) => s.id === dmPairKey) : undefined;
+  const dmDays = dmStreak?.days ?? 0;
   const messages = useMemo(() => (entries<Omit<Message, "id">>(data) as Message[]).sort((a, b) => a.createdAt - b.createdAt), [data]);
 
   const [text, setText] = useState("");
@@ -148,6 +156,10 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
             const rest = MEMBERS.map((m) => m.id).filter((id) => id !== member.id && !handled.has(id));
             if (rest.length) notify(rest, "chat", `${member.nick} · ${room.title}`, preview, url);
           }
+          // streak bookkeeping: message totals, the pair streak (DM) and the group tier
+          bumpMessages(member.id);
+          if (room.kind === "dm") touchPairStreak(member.id, room.other.id);
+          else touchGroupStreak();
         }
       }
     } catch (e) { if (body && !editing) setText(body); fail(e); }
@@ -234,7 +246,8 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
     <div className="glass chat-main">
       <header className="flex items-center gap-2 border-b border-[var(--line)] p-2">
         <button className="lg lg-sm lg-round min-[900px]:!hidden" onClick={onBack} aria-label={tr("رجوع", "Back")}><Menu /></button>
-        <b className="flex flex-1 items-center gap-1 truncate">{room.title} {room.kind === "dm" && <Lock size={13} strokeWidth={2.4} />}</b>
+        <b className="flex flex-1 items-center gap-1 truncate">{room.title} {room.kind === "dm" && <Lock size={13} strokeWidth={2.4} />}
+          {room.kind === "dm" && dmDays > 0 && <span className="streak-chip" title={tr("ستريكك معه", "Your streak together")}><Flame size={12} strokeWidth={2.6} /> {dmDays}</span>}</b>
         {search !== null && <input autoFocus className="field !min-h-8 !w-40 !py-1 text-sm" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("بحث…", "Search…")} />}
         <button className="lg lg-sm lg-round" onClick={() => setSearch(search === null ? "" : null)} aria-label={tr("بحث", "Search")}><Search /></button>
       </header>
@@ -358,6 +371,11 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
             <button className="lg lg-primary lg-round" disabled={busy || !text.trim()} aria-label={tr("إرسال", "Send")}><Send /></button>
           </form>
         </div>
+      )}
+      {room.kind === "dm" && member && dmPairKey && dmDays > 0 && (
+        escaped === dmPairKey
+          ? <div className="muted px-3 py-1 text-center text-xs">{tr(`هرب… لاقيه في الصفحات ورجّعه لشاته.`, `${dmStreak?.name ?? "It"} escaped… find it on the pages and bring it back.`)}</div>
+          : <StreakMascot key={dmPairKey} pairKey={dmPairKey} partner={room.other.nick} partnerId={room.other.id} days={dmDays} name={dmStreak?.name} />
       )}
     </div>
   );

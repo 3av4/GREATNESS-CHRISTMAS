@@ -175,6 +175,41 @@
       ".read": true,
       ".write": "(auth != null && auth.token.email === 'm_abd1@greatness-members.app')"
     },
+    "streaks": {
+      ".read": true,
+      "$pair": {
+        ".write": "auth != null && root.child('memberUids').child(auth.uid).exists()",
+        "a": {
+          ".validate": "newData.isString()"
+        },
+        "b": {
+          ".validate": "newData.isString()"
+        },
+        "days": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 24"
+        }
+      }
+    },
+    "groupStreak": {
+      ".read": true,
+      ".write": "auth != null && root.child('memberUids').child(auth.uid).exists()",
+      "days": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+      },
+      "best": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+      }
+    },
+    "messageCounts": {
+      ".read": true,
+      "$mid": {
+        ".write": "auth != null && root.child('memberUids').child(auth.uid).val() === $mid",
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+      }
+    },
     "stickers": {
       ".read": true,
       "$sid": {

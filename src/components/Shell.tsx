@@ -6,6 +6,7 @@ import FloatingNav from "./FloatingNav";
 import WinterWorld, { type EngineState } from "./world/WinterWorld";
 import type { SceneMode, World } from "./world/scene";
 import Intro from "./intro/Intro";
+import LooseMascot from "./streak/LooseMascot";
 
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -54,6 +55,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
         <main className="page" key={path}>{children}</main>
+        <LooseMascot />
       </div>
     </>
   );
