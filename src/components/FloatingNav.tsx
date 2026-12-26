@@ -18,6 +18,7 @@ const ICONS = {
   logout: "M9 4H5v16h4M16 8l4 4-4 4M20 12H9",
   admin: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",
   bell: "M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4",
+  streak: "M12 2c2.6 3.2 4 5.6 4 8a4 4 0 01-8 0c0-1.2.4-2.2 1-3.2.2 1.2.8 2 1.6 2.4C10.6 6.7 11 4.2 12 2zM7.5 13.5c-.6 1-1 2-1 3a5.5 5.5 0 0011 0c0-1.4-.6-2.7-1.5-3.8",
 };
 
 export default function FloatingNav() {
@@ -49,6 +50,7 @@ export default function FloatingNav() {
     ...(mode !== "offline" ? [{ href: "/about", icon: "about", label: tr("عنّا", "About") }] : []),
     { href: "/news", icon: "news", label: tr("الأخبار", "News") },
     ...(mode !== "offline" ? [{ href: "/chat", icon: "chat", label: tr("الشات", "Chat") }] : []),
+    { href: "/streak", icon: "streak", label: tr("الستريك", "Streak") },
     ...(mode === "member" ? [{ href: "/account", icon: "account", label: tr("حسابي", "Account") }] : []),
     ...(isStaff ? [{ href: "/admin", icon: "admin", label: tr("الإدارة", "Admin"), desktop: true }] : []),
     ...(mode === "guest" || mode === "loading" ? [{ href: "/gate", icon: "account", label: tr("دخول", "Sign in") }] : []),

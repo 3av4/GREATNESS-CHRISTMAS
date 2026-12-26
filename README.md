@@ -56,6 +56,29 @@ pages reference exists, so nothing renders as a broken link.
 - Images uploaded from the admin/chat composer keep their transparency (`src/lib/image.ts` encodes
   WebP with alpha, with a PNG fallback).
 
+## Streak 2.0
+A competitive social layer: streaks between two members, a group tier and a message leaderboard.
+
+- **Stage artwork** lives in `public/streak/` (`01_spark` → `05_eternal`). The files are the official
+  uploads, only re-encoded **losslessly** (pixel-identical, 5.3 MB → 0.45 MB).
+- Stages: **1 → 3 → 10 → 30 → 100** days (`STAGES` in `src/lib/streak.ts`).
+- A pair streak (`streaks/{pairKey}`) starts at day 1 the first day both members write to each other,
+  then grows one day per calendar day (UTC) in which both wrote. The group tier
+  (`groupStreak`) counts consecutive active days in the channels, and `messageCounts/{memberId}`
+  feeds the **Top Messages** board.
+- Page: `/streak` (hero + the five stages + your streaks with progress to the next stage + the three
+  tiers). It is in the main navigation.
+- **The mascot** (`src/components/streak/StreakMascot.tsx`) lives inside every private chat that has
+  a streak: it drifts, dodges the cursor, can be dragged/thrown, and speaks a rotating line every
+  ~22 s (a fixed, logical loop — see `src/lib/mascot.ts`).
+- **Tap it once** → its card: stage, days, partner, and a field to **name it** (`streaks/{pair}/name`,
+  so both members see the same name).
+- **Shoo it away** → it escapes the chat (`localStorage.gr_mascot_escaped`) and floats around *every*
+  page; tapping it there takes you back to its own private chat, which is the only place it returns
+  home. While it is out, its chat shows a hint instead of the mascot.
+- Rules: `streaks`, `groupStreak` and `messageCounts` are world-readable and writable only by
+  members (`memberUids` mapping). **Publish `database.rules.json`.**
+
 ## Chat notifications (green dot + phone push)
 - Every new message in a channel notifies the other members (in-app bell + Web Push); a direct
   message notifies the recipient. Mentions and replies keep their own, more specific notice.
