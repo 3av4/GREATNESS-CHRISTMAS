@@ -76,13 +76,20 @@ a message leaderboard. The page is `/streak`, labelled **الترتيب** in the
   them), channel streaks, the group tier, and an animated leaderboard whose bars grow and whose
   numbers count up (`useCountUp` / `boardIn` / `barShine` in `globals.css`).
 - **The mascot** (`src/components/streak/StreakMascot.tsx`) lives inside every chat that has a streak
-  (DMs and channels): it never stands still — it drifts on a wander curve, dodges the cursor, can be
-  dragged/thrown, and speaks a rotating line every ~22 s (`src/lib/mascot.ts`).
+  (DMs and channels). It is pinned to the **upper corner** of the chat and is *never still*: it keeps
+  orbiting its anchor, tilting and breathing every frame (rAF, not a CSS-only wobble), dodges the
+  cursor, can be dragged and thrown, and speaks a rotating line every ~22 s (`src/lib/mascot.ts`).
 - **Tap it once** → its card: stage, days, chat, and a field to **name it**
   (`streaks/{pair}/name`, `channelStreaks/{channelId}/name`, so everyone in that chat sees the name).
-- **Shoo it away** → it escapes (`localStorage.gr_mascot_escaped` = `pair:<key>` or
-  `channel:<id>`) and floats around *every* page; tapping it there takes you back to its own chat,
-  which is the only place it returns home. While it is out, its chat shows a hint instead.
+  There is **no "shoo" button** any more.
+- **Drag it out of the chat** (release outside the chat panel) → it escapes
+  (`localStorage.gr_mascot_escaped` = `pair:<key>` or `channel:<id>`) and roams *every* page; tapping
+  it there opens the same card with **رجّعه لشاته / Take it home**, which is the only way back. While
+  it is out, its chat shows a hint instead of the mascot.
+- The mascot card is rendered inside a `pointer-events: none` layer, so `.mascot-modal-back` sets
+  `pointer-events: auto` — without it every button in the card is dead.
+- **Logout lives only in `/account`** (and on the gate screen); the floating navigation no longer has
+  a logout item, which used to spill outside the capsule on narrow phones.
 - Rules: `streaks`, `channelStreaks`, `groupStreak` and `messageCounts` are world-readable and
   writable only by members (`memberUids` mapping). **Publish `database.rules.json`.**
 

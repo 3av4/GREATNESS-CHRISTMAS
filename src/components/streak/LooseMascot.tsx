@@ -4,7 +4,7 @@ import { useApp } from "@/components/AppProvider";
 import { useChannels } from "@/lib/channels";
 import { memberById } from "@/lib/members";
 import { useEscapedPair } from "@/lib/mascot";
-import { partnerOf, renameChannel, renamePair, useChannelStreaks, useStreaks } from "@/lib/streak";
+import { idsOfKey, partnerOf, renameChannel, renamePair, useChannelStreaks, useStreaks } from "@/lib/streak";
 import StreakMascot from "./StreakMascot";
 
 /**
@@ -47,8 +47,8 @@ export default function LooseMascot() {
   }
 
   const row = streaks.find((s) => s.id === parsed.id);
-  const ids = parsed.id.split("__");
-  const partnerId = row ? partnerOf(row, member.id) : ids.find((x) => x !== member.id) ?? ids[0] ?? "";
+  const ids = row ? [row.a, row.b] : idsOfKey(parsed.id);
+  const partnerId = row ? partnerOf(row, member.id) : ids.find((x) => x !== member.id) ?? "";
   if (!partnerId || partnerId === member.id) return null;
   return (
     <StreakMascot

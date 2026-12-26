@@ -1,6 +1,7 @@
 "use client";
 import { ref, runTransaction } from "firebase/database";
 import { fbDb } from "./firebase";
+import { MEMBERS } from "./members";
 import { entries, useValue } from "./hooks";
 
 /**
@@ -31,14 +32,31 @@ export type ChannelStreak = { id: string; days: number; lastDay?: string; sent?:
 
 /** Stable, order-independent key for a pair of members. */
 export const pairKeyOf = (x: string, y: string) => [x, y].sort().join("_");
+/** The two member ids behind a pair key. Member ids themselves contain `_`, so never split the key. */
+export const idsOfKey = (key: string) => MEMBERS.filter((m) => key.startsWith(`${m.id}_`) || key.endsWith(`_${m.id}`)).map((m) => m.id);
 export const dayKey = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
 export const partnerOf = (s: Pick<Streak, "a" | "b">, me: string) => (s.a === me ? s.b : s.a);
 
 type StreakMap = Record<string, Omit<Streak, "id">>;
 
+/**
+ * Older rows could store truncated ids (`a`/`b` split on `_`), which broke names and photos.
+ * The key is always right, so the pair is recovered from it.
+ */
+function repaired(s: Streak): Streak {
+  if (s.a && s.b && MEMBERS.some((m) => m.id === s.a) && MEMBERS.some((m) => m.id === s.b)) return s;
+  const ids = idsOfKey(s.id);
+  if (ids.length < 2) return s;
+  const [a, b] = [...ids].sort();
+  return { ...s, a, b };
+}
+
 export function useStreaks() {
   const { data, error } = useValue<StreakMap>("streaks");
-  const streaks = (entries<Omit<Streak, "id">>(data) as Streak[]).filter((s) => s.a && s.b).sort((x, y) => (y.days ?? 0) - (x.days ?? 0));
+  const streaks = (entries<Omit<Streak, "id">>(data) as Streak[])
+    .filter((s) => s.a && s.b)
+    .map(repaired)
+    .sort((x, y) => (y.days ?? 0) - (x.days ?? 0));
   return { streaks, loading: data === undefined, error };
 }
 
@@ -69,8 +87,8 @@ export function bumpMessages(memberId: string) {
  */
 export function touchPairStreak(me: string, other: string) {
   if (!me || !other || me === other) return;
-  const key = pairKeyOf(me, other);
-  const [a, b] = key.split("_");
+  const [a, b] = [me, other].sort();
+  const key = `${a}_${b}`;
   const today = dayKey();
   runTransaction(ref(fbDb(), `streaks/${key}`), (cur: Omit<Streak, "id"> | null) => {
     const s = cur ?? { a, b, days: 0, lastDay: "", sentA: "", sentB: "", startedAt: Date.now() };
