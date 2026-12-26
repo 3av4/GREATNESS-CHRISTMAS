@@ -76,9 +76,13 @@ a message leaderboard. The page is `/streak`, labelled **الترتيب** in the
   them), channel streaks, the group tier, and an animated leaderboard whose bars grow and whose
   numbers count up (`useCountUp` / `boardIn` / `barShine` in `globals.css`).
 - **The mascot** (`src/components/streak/StreakMascot.tsx`) lives inside every chat that has a streak
-  (DMs and channels). It is pinned to the **upper corner** of the chat and is *never still*: it keeps
-  orbiting its anchor, tilting and breathing every frame (rAF, not a CSS-only wobble), dodges the
-  cursor, can be dragged and thrown, and speaks a rotating line every ~22 s (`src/lib/mascot.ts`).
+  (DMs and channels). It is pinned to the **upper corner** of the chat and is *never still*: the same
+  float as the reference `index.html` demo — a ±46 px / ±30 px two-wave drift (≈10 s loop), a ±6°
+  tilt, a 4 % breathing scale, cursor dodging, drag & throw — all driven by `requestAnimationFrame`.
+  The anchor is offset by the swing amplitude and clamped with a 0.3·size pad instead of the box
+  radius, because clamping against the box edge used to flatten the float into a frozen sticker on
+  small chat panels. A tap makes it hop (vy = -9) and pulse, and opens its card. It speaks a rotating
+  line every ~22 s (`src/lib/mascot.ts`).
 - **Tap it once** → its card: stage, days, chat, and a field to **name it**
   (`streaks/{pair}/name`, `channelStreaks/{channelId}/name`, so everyone in that chat sees the name).
   There is **no "shoo" button** any more.
