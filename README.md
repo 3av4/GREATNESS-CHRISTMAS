@@ -60,19 +60,13 @@ pages reference exists, so nothing renders as a broken link.
 A competitive social layer: streaks for every conversation (private **and** public), a group tier and
 a message leaderboard. The page is `/streak`, labelled **الترتيب** in the navigation.
 
-- **Stage artwork** lives in `public/streak/` (`01_spark` → `05_eternal`). The files are the official
-  uploads, only re-encoded **losslessly** (pixel-identical, 5.3 MB → 0.45 MB).
-- **The streak is drawn from scratch** in `src/components/streak/StageArt.tsx` (vector, no bitmap):
-  a flame built from one body, two side tongues (two more from stage 4), a hot core and a white
-  heart, plus a blurred aura. Every piece animates on its own rhythm (`flameBody`, `flameCore`,
-  `flameHeart`, `tongueL/R`, `auraBreathe`, `airPulse`), so the fire burns instead of a picture
-  being shaken.
-- **The rings really orbit**: each ring is a thin annulus (`conic-gradient` + radial mask) carrying
-  a comet head, laid flat with `perspective` + `rotateX` (64° / 78° / 56°), so the comet travels on
-  a tilted ellipse around the flame — three speeds, two directions (`ringSpin`).
-- Stages differ only by **scale, ring count, spark count and ice shards** (`CONF` in the same file):
-  1 ring → 3 rings, 3 → 8 sparks, shards + crown from stage 4/5. The original uploads stay in
-  `public/streak/` as an archive and are no longer referenced by the UI.
+- **Stage artwork** lives in `public/streak/` as **animated WebP** (`01_spark` → `05_eternal`):
+  the owner's legendary GIFs (32 frames, 40 ms each, 1.28 s loop) re-wrapped frame-for-frame into
+  animated WebP — same pixels and same loop, ~1/3 of the bytes, and the browser plays them natively.
+  Each frame is cropped once to a common 480² square around the artwork (transparent margins only)
+  and scaled to 256², so the flame reads big and the five stages keep their relative sizes.
+- `src/components/streak/StageArt.tsx` only adds the light around it: a breathing halo and the
+  float. No CSS is applied on top of the drawing itself.
 - Stages have **no poetic names** — they are `المرحلة 1…5` / `Stage 1…5` (`STAGES` in
   `src/lib/streak.ts`): **0 → 3 → 10 → 30 → 100** days.
 - **Day 0, not day 1**: a streak lights up the moment two people have written to each other. A pair
