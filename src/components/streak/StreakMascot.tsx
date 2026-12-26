@@ -86,12 +86,14 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
     };
     const place = () => {
       const b = bounds();
-      state.size = loose ? clamp(Math.min(b.w, b.h) * 0.2, 84, 128) : clamp(Math.min(b.w, b.h) * 0.26, 78, 112);
+      // the official artwork has wide transparent margins, so the box is generous and the
+      // picture itself is scaled up inside it: the flame reads clearly bigger on a phone
+      state.size = loose ? clamp(Math.min(b.w, b.h) * 0.32, 120, 180) : clamp(Math.min(b.w, b.h) * 0.46, 126, 186);
       el.style.width = `${state.size}px`;
       el.style.height = `${state.size}px`;
       if (!state.ready) {
-        state.x = loose ? b.w * 0.74 : Math.min(b.w * 0.22, 130);
-        state.y = loose ? b.h * 0.62 : Math.min(b.h * 0.2, 150);
+        state.x = loose ? b.w * 0.72 : Math.min(b.w * 0.24, 140);
+        state.y = loose ? b.h * 0.6 : Math.min(b.h * 0.22, 165);
         state.ready = true;
       }
       state.x = clamp(state.x, state.size / 2, b.w - state.size / 2);
@@ -106,8 +108,8 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
         // A live anchor: it stays in its corner but keeps orbiting, breathing and turning.
         const orbit = loose ? Math.min(b.w, b.h) * 0.2 : clamp(Math.min(b.w, b.h) * 0.07, 9, 22);
         const fast = loose ? 0.16 : 0.9;
-        const ax = (loose ? b.w * 0.3 : Math.min(b.w * 0.22, 130)) + Math.sin(time * fast * 1.3) * orbit;
-        const ay = (loose ? b.h * 0.4 : Math.min(b.h * 0.2, 150)) + Math.cos(time * fast) * orbit * 0.9;
+        const ax = (loose ? b.w * 0.3 : Math.min(b.w * 0.24, 140)) + Math.sin(time * fast * 1.3) * orbit;
+        const ay = (loose ? b.h * 0.4 : Math.min(b.h * 0.22, 165)) + Math.cos(time * fast) * orbit * 0.9;
         state.vx += (ax - state.x) * 0.02;
         state.vy += (ay - state.y) * 0.02;
         if (pointer.active) {
