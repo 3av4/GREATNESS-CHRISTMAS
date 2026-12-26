@@ -448,24 +448,45 @@ export async function createWorld(host: HTMLElement, onLost: () => void, allowWe
   };
 
   let frame = 0;
+  let renders = 0;
   let lastCheck = performance.now();
+  let lastScaleChange = 0;
   const loop = () => {
     frame++;
     if (!motion && mode !== "intro") { if (stillFrames++ > 150) return; }
     if (mode === "ambient" && frame % 2) return;
     update();
     scene.render();
+    renders++;
     const now = performance.now();
-    if (now - lastCheck > 2500) {
+    const elapsed = now - lastCheck;
+    if (elapsed > 3000) {
+      // count the frames we actually drew — `ambient` skips every other frame on purpose, so
+      // engine.getFps() reported half the truth and the quality kept jumping around
+      const fps = (renders * 1000) / elapsed;
+      renders = 0;
       lastCheck = now;
-      const fps = engine.getFps();
-      const next = fps < 36 ? Math.min(scale * 1.2, 2) : fps > 56 ? Math.max(scale / 1.1, baseScale) : scale;
-      if (next !== scale) { scale = next; engine.setHardwareScalingLevel(scale); }
+      const target = mode === "ambient" ? 26 : 48;
+      if (now - lastScaleChange > 8000) {
+        const next = fps < target * 0.6 ? Math.min(scale * 1.15, 2) : fps > target * 1.5 ? Math.max(scale / 1.1, baseScale) : scale;
+        if (next !== scale) { scale = next; lastScaleChange = now; engine.setHardwareScalingLevel(scale); }
+      }
     }
   };
 
   const onVisibility = () => { engine.stopRenderLoop(); if (!document.hidden) engine.runRenderLoop(loop); };
-  const onResize = () => { engine.resize(); stillFrames = 0; };
+  // Mobile browsers fire `resize` while the address bar slides away during scrolling. Resizing the
+  // WebGL drawing buffer there flashes the entire background, so only react to a real width change
+  // (rotation / window resize) and coalesce it into one animation frame.
+  let lastWidth = innerWidth;
+  let resizeQueued = false;
+  const onResize = () => {
+    if (innerWidth === lastWidth) return;
+    lastWidth = innerWidth;
+    if (resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(() => { resizeQueued = false; engine.resize(); stillFrames = 0; });
+  };
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("resize", onResize);
   // a lost GPU (driver reset, device removed) hands over to the next fallback
