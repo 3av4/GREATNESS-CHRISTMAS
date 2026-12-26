@@ -267,7 +267,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") toggle(); }}
       >
         <span className={`mascot-glow stage-${stage.id}`} />
-        <StageArt stage={stage} className="mascot-art" sparks alt={label} />
+        <StageArt stage={stage} className="mascot-art" sparks alt={label} eager />
         {talking && !open && (
           <span className="mascot-bubble" style={{ borderColor: stage.glow }}>{line}</span>
         )}
