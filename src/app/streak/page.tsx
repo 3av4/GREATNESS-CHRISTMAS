@@ -32,9 +32,19 @@ function useGrown() {
   return on;
 }
 
+function PairPerson({ id, nick, real }: { id: string; nick: string; real: string }) {
+  return (
+    <span className="tp-person">
+      <Avatar id={id} size={52} />
+      <b>{nick}</b>
+      {real && real !== nick && <em>{real}</em>}
+    </span>
+  );
+}
+
 function Avatar({ id, size = 44 }: { id: string; size?: number }) {
   const m = memberById(id);
-  if (!m) return <span className="lb-avatar ghost" style={{ width: size, height: size }}>{id.slice(-2)}</span>;
+  if (!m) return <span className="lb-avatar ghost" style={{ width: size, height: size }}>?</span>;
   return (
     <span className="lb-avatar" style={{ width: size, height: size, borderColor: m.style.borderColor }}>
       <img src={m.image} alt={m.nick} />
@@ -141,21 +151,26 @@ export default function RankPage() {
         <div className="grid gap-3 md:grid-cols-2">
           {top.map((s, i) => {
             const stage = stageFor(s.days ?? 0);
-            const pct = Math.round(((s.days ?? 0) / topDays) * 100);
+            const pct = Math.max(3, Math.round(((s.days ?? 0) / topDays) * 100));
             return (
-              <article key={s.id} className="top-pair" style={{ borderColor: i === 0 ? stage.glow : undefined }}>
-                <span className="pair-rank" data-top={i + 1}>{i + 1}</span>
-                <div className="pair-people">
-                  <span className="pair-face"><Avatar id={s.a} size={46} /><b>{nick(s.a)}</b><em>{real(s.a)}</em></span>
-                  <span className="pair-flame"><img src={stage.img} alt="" /><Flame size={11} strokeWidth={3} /></span>
-                  <span className="pair-face"><Avatar id={s.b} size={46} /><b>{nick(s.b)}</b><em>{real(s.b)}</em></span>
+              <article
+                key={s.id}
+                className="top-pair"
+                data-rank={i + 1}
+                style={{ "--glow": stage.glow } as React.CSSProperties}
+              >
+                <div className="tp-top">
+                  <span className="pair-rank" data-top={i + 1}>{i + 1}</span>
+                  <span className="tp-stage"><img src={stage.img} alt="" /></span>
+                  <span className="tp-days"><b className="chrome-text">{s.days ?? 0}</b><span>{tr("يوم", "days")}</span></span>
                 </div>
-                <div className="pair-days">
-                  <b className="chrome-text">{s.days ?? 0}</b>
-                  <span>{tr("يوم", "days")}</span>
+                <div className="tp-people">
+                  <PairPerson id={s.a} nick={nick(s.a)} real={real(s.a)} />
+                  <span className="tp-join"><Flame strokeWidth={2.8} /></span>
+                  <PairPerson id={s.b} nick={nick(s.b)} real={real(s.b)} />
                 </div>
                 <div className="pair-bar"><i style={{ width: grown ? `${pct}%` : 0, background: stage.glow }} /></div>
-                {s.name && <div className="pair-name">{s.name}</div>}
+                {s.name && <div className="pair-name">«{s.name}»</div>}
               </article>
             );
           })}
