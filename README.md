@@ -2,10 +2,8 @@
 
 ## One-time Firebase setup (required)
 1. **Realtime Database → Rules:** paste `database.rules.json` and publish (or `npx firebase-tools deploy --only database`).
-   Two nodes are new in this round: `wall/<channelId>` (the mascot's permanent tablets, readable by all,
-   writable by any member) and `roomCounts/<room>` (a `+1`-per-send counter used by its card). Without
-   them the wall falls back to its local copy and the counter reads «—», so nothing breaks — but publish
-   the rules to get both.
+   One node is new in this round: `roomCounts/<room>` (a `+1`-per-send counter used by the mascot's
+   card). It is optional — without it the card simply shows «—» — but publish the rules to get it.
    The rules are the whole access-control layer: streak rows are writable only by the two members of the pair,
    streak days can only grow by one per write, `messageCounts` by forty, notification types are restricted to the
    personal ones, and card/message/sticker images must be real `png|jpeg|webp` data URLs.
@@ -236,16 +234,20 @@ Every member can put their own picture behind their card.
   (11 groups × 20) and the two chapters he uploaded (`ليجند ماينرز` 18 beats, `الهاوية` 45 beats), plus
   `FREE_WILL = «الإرادة الحرة هي وهم»`. About 30% of its bubbles are a quote, 9% a story beat, and its
   card can quote one aloud or **post it into the chat as a real message** (`onPost`).
-- **The permanent messages in a public chat.** They are deliberately *not* normal messages: the chat only
-  pages the last 20 rows, so anything posted there scrolls away. `useWall()` renders a fixed strip above
-  the messages from `wall/<channelId>` — the free-will line is repeated every third tablet (9 of 26) and
-  the rest alternate quotes and story beats. The list is reproducible from the room id, so the strip is
-  never empty: before the first write, in read-only mode and with the rules unpublished.
-- **Touching it.** A short tap is a poke: «خلاص لا عاد تلمسني», then the warning ladder, and the **sixth
-  poke inside 6 s** makes it swell, explode (a full-screen fire/embers overlay on `<body>`, so the whole
-  place burns) and then return to normal. Slamming it fast into a wall makes it shout «احح لك راسي».
-  A **long press** (or the ⓘ button) opens its card: streak days, messages in that room, its rank between
-  every live streak, and a live countdown to the next streak day (UTC+1 midnight).
+- **It writes in the public chat by itself** — like a member, not as a banner. `postAsMascot()` pushes a
+  normal message with `name: "الستريك"` and `mascot: true` (no `memberId`, so it is never counted as the
+  member's own message or read receipt). It is rare on purpose: the first one lands 3–8 minutes after
+  someone opens the channel, then at most one every 30 minutes per device, and 40 % of them are still
+  «الإرادة الحرة هي وهم». The same call is what the card's «ابعتها للشات» button uses, so a quote the
+  owner asks for is always written **by the streak**, never by the member who pressed it, and the chat
+  jumps to it. A line it has quoted or posted comes off its list (`freshQuote()`), so it does not repeat
+  the same quote until the 220 have all been read out.
+- **Touching it.** The first tap makes it complain («خلاص لا عاد تلمسني»). A **second tap inside 6 s**
+  makes it lose it: it sprints around at high speed and **drags every live streak** across the page with
+  it (a fixed `streak-rush` overlay with each stage art and its day count) for **5 seconds**, then it is
+  back to normal. Slamming it fast into a wall makes it shout «احح لك راسي». A **long press** (or the ⓘ
+  button) opens its card: streak days, messages in that room, its rank between every live streak, and a
+  live countdown to the next streak day (UTC+1 midnight).
 - **When it escapes** it spins hysterically (`mascotSpin`) and keeps screaming «طالبك فزعة لا ترجعني» and
   «والله كاره شات داك», leaves a crumb trail behind it, and carries a tag saying which chat it came from.
 

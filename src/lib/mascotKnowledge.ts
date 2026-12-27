@@ -8,7 +8,7 @@
  *  - `FREE_WILL`: the line he wants repeated forever as a permanent message in the public chat.
  *
  * The mascot may say any of it in its bubble, quote it from its card, or post it as a real chat
- * message — see `nextMascotLine` / `quoteOf` / `wallFor`.
+ * message — see `nextMascotLine` / `quoteOf` / `storyOf` / `mascotPostText`.
  */
 
 export const FREE_WILL = "الإرادة الحرة هي وهم";
@@ -350,7 +350,7 @@ export const CHAPTERS: Chapter[] = [
 
 export const STORY_BEATS: string[] = CHAPTERS.flatMap((c) => c.beats);
 
-/** Stable 32-bit hash — the same room always gets the same wall. */
+/** Stable 32-bit hash — used wherever a value has to be reproducible from an id. */
 export function hash(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) {
@@ -358,25 +358,4 @@ export function hash(text: string): number {
     h = Math.imul(h, 16777619);
   }
   return Math.abs(h);
-}
-
-/**
- * The permanent messages shown in a public chat.
- *
- * `الإرادة الحرة هي وهم` is repeated many times on purpose (the owner asked for exactly that), and
- * each repeat is spaced between quotes and story beats so the wall still reads like the mascot.
- */
-export function wallFor(roomId: string, size = 26): string[] {
-  const seed = hash(roomId);
-  const pool = [FREE_WILL, ...ALL_QUOTES, ...STORY_BEATS];
-  const out: string[] = [];
-  for (let i = 0; i < size; i++) {
-    // every third tablet is the free-will line, the rest are drawn without repeating
-    if (i % 3 === 0) out.push(FREE_WILL);
-    else {
-      const text = pool[(seed + i * 37) % pool.length];
-      out.push(text);
-    }
-  }
-  return out;
 }

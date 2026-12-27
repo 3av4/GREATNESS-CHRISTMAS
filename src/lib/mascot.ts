@@ -178,6 +178,21 @@ export function quoteOf(seed = Math.random()): string {
   return ALL_QUOTES[Math.floor(Math.abs(seed) * ALL_QUOTES.length) % ALL_QUOTES.length];
 }
 
+/**
+ * A quote it has not used yet: once one is quoted or posted it comes off its list, so the book is
+ * read out without repeating itself. The list refills only when all 220 lines have been used.
+ */
+const USED_KEY = "gr_mascot_used_quotes";
+export function freshQuote(): string {
+  let used: string[] = [];
+  try { used = JSON.parse(localStorage.getItem(USED_KEY) ?? "[]") as string[]; } catch { /* private mode */ }
+  const pool = ALL_QUOTES.filter((q) => !used.includes(q));
+  const source = pool.length ? pool : ALL_QUOTES;
+  const text = source[Math.floor(Math.random() * source.length)];
+  try { localStorage.setItem(USED_KEY, JSON.stringify((pool.length ? [...used, text] : [text]).slice(-220))); } catch { /* private mode */ }
+  return text;
+}
+
 export function storyOf(seed = Math.random()): string {
   return STORY_BEATS[Math.floor(Math.abs(seed) * STORY_BEATS.length) % STORY_BEATS.length];
 }
@@ -197,8 +212,14 @@ export const TAP_LADDER: Line[] = [
   { ar: "أنا رح أنفجر، والله رح أنفجر", en: "I'm going to blow up, I swear" },
 ];
 export const WALL_HIT: Line = { ar: "احح لك راسي", en: "Ouch — my head!" };
-/** how many taps inside the window before it blows up */
-export const TAP_LIMIT = 6;
+
+/** Pressed one time too many: it loses it, runs, and drags every streak with it for five seconds. */
+export const ANGER_LINES: Line[] = [
+  { ar: "أنا عصبت! شوفوا كل الستريكات وراي", en: "I'm angry! Look — every streak is behind me" },
+  { ar: "قلت لكم لا تلمسوني… الحين شوفوا", en: "I said don't touch me… now watch" },
+  { ar: "كل الستريكات طلعت تجري معي!", en: "Every streak is running with me!" },
+];
+/** how long a second poke still counts as "again" */
 export const TAP_WINDOW = 6000;
 
 export function nextMascotLine(stage: Stage, partner: string, ar: boolean, first = false): string {

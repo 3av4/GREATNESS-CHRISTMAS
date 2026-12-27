@@ -258,15 +258,6 @@
         }
       }
     },
-    "wall": {
-      ".read": true,
-      "$room": {
-        ".write": "auth != null && auth.token.email != null",
-        "$entry": {
-          ".validate": "newData.hasChildren(['text','at']) && newData.child('text').isString() && newData.child('text').val().length <= 300 && newData.child('at').isNumber()"
-        }
-      }
-    },
     "roomCounts": {
       ".read": true,
       "$r": {
