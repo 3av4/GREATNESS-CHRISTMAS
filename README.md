@@ -238,16 +238,15 @@ Every member can put their own picture behind their card.
   normal message with `name: "الستريك"` and `mascot: true` (no `memberId`, so it is never counted as the
   member's own message or read receipt). It is rare on purpose: the first one lands 3–8 minutes after
   someone opens the channel, then at most one every 30 minutes per device, and 40 % of them are still
-  «الإرادة الحرة هي وهم». The same call is what the card's «ابعتها للشات» button uses, so a quote the
+  «الإرادة الحرة هي وهم». The same call is what the card's «خليني أتكلم» button uses, so a quote the
   owner asks for is always written **by the streak**, never by the member who pressed it, and the chat
   jumps to it. A line it has quoted or posted comes off its list (`freshQuote()`), so it does not repeat
   the same quote until the 220 have all been read out.
-- **Touching it.** The first tap makes it complain («خلاص لا عاد تلمسني»). A **second tap inside 6 s**
-  makes it lose it: it sprints around at high speed and **drags every live streak** across the page with
-  it (a fixed `streak-rush` overlay with each stage art and its day count) for **5 seconds**, then it is
-  back to normal. Slamming it fast into a wall makes it shout «احح لك راسي». A **long press** (or the ⓘ
-  button) opens its card: streak days, messages in that room, its rank between every live streak, and a
-  live countdown to the next streak day (UTC+1 midnight).
+- **Touching it.** Every tap gets the same line, «خلاص لا عاد تلمسني», and nothing builds up — there is
+  no explosion and it never gets angry. Slamming it fast into a wall makes it shout «احح لك راسي».
+  A **long press** (or the ⓘ button) opens its card: streak days, messages in that room, its rank between
+  every live streak, and a live countdown to the next streak day (UTC+1 midnight), plus one button,
+  **«خليني أتكلم»**, which is the only way to make it write into the chat on demand.
 - **When it escapes** it spins hysterically (`mascotSpin`) and keeps screaming «طالبك فزعة لا ترجعني» and
   «والله كاره شات داك», leaves a crumb trail behind it, and carries a tag saying which chat it came from.
 

@@ -464,21 +464,6 @@ textarea.field { resize: vertical; }
   55% { transform: translate(-5px, 2px) rotate(-4deg); }
   75% { transform: translate(4px, -2px) rotate(2deg); }
 }
-/* it got pressed one time too many: it sprints and the whole pack runs with it */
-.mascot-art.mad { filter: drop-shadow(0 0 18px #ff7a3c) saturate(1.25); animation: madShake .28s linear infinite; }
-@keyframes madShake { 0%, 100% { transform: rotate(-6deg) scale(1.02); } 50% { transform: rotate(6deg) scale(1.06); } }
-.streak-rush { position: fixed; inset: 0; z-index: 215; pointer-events: none; overflow: hidden; }
-.rush-item { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 76px; height: 76px;
-  animation: rushAcross 1.9s linear infinite; animation-delay: calc(var(--i) * 120ms); opacity: .95; }
-.rush-item b { position: absolute; bottom: -2px; font-size: .62rem; font-weight: 900; color: #ffe9a8; text-shadow: 0 2px 6px #000; }
-.rush-art { width: 68px; height: 68px; }
-@keyframes rushAcross {
-  0% { transform: translate(-18vw, calc(6vh + var(--i) * 8vh)) rotate(-12deg) scale(.9); opacity: 0; }
-  8% { opacity: 1; }
-  50% { transform: translate(50vw, calc(30vh + var(--i) * 5vh)) rotate(10deg) scale(1.05); }
-  92% { opacity: 1; }
-  100% { transform: translate(118vw, calc(8vh + var(--i) * 7vh)) rotate(-8deg) scale(.9); opacity: 0; }
-}
 /* a message the streak wrote looks like a member's, with its own face */
 .msg-ava.streak { background: radial-gradient(circle at 50% 40%, rgba(120, 220, 255, .28), rgba(4, 14, 30, .9)); border-color: rgba(120, 220, 255, .55); overflow: hidden; }
 .msg-ava-art { width: 150%; height: 150%; display: block; }
