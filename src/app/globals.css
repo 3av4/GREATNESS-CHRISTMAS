@@ -212,7 +212,6 @@ textarea.field { resize: vertical; }
 .portrait-ph b { position: absolute; font-size: 3.4rem; font-weight: 900; line-height: 1; color: #f2faff; text-shadow: 0 0 22px color-mix(in srgb, var(--bc, #70e8ff) 90%, transparent), 0 0 4px rgba(0, 10, 24, .8); }
 .mcard-info { position: absolute; inset-inline: 10px; bottom: 10px; padding: 10px 12px; border-radius: 18px; background: rgba(3, 12, 30, .62); border: 1px solid rgba(220,240,255,.18); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); text-align: center; }
 .mcard-name { font-weight: 900; font-size: 1.3rem; text-shadow: 0 0 14px currentColor; }
-.mcard-name-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
 
 /* the owner's golden 11: no circle, no ring — just the number, as big as his name, filled with gold */
 .gold-11 { display: inline-flex; align-items: center; font-size: 1.3rem; line-height: 1; flex: none;
