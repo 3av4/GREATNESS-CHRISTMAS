@@ -1,11 +1,16 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { CornerUpLeft, Pencil, X } from "lucide-react";
+import { CornerUpLeft, Info, Pencil, Quote, Send, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
-import { SPEAK_EVERY, escapeIdOf, nextMascotLine, writeEscaped } from "@/lib/mascot";
-import { stageFor, type Stage } from "@/lib/streak";
+import {
+  SCREAM_LINES, SPEAK_EVERY, TAP_LADDER, TAP_LIMIT, TAP_WINDOW, WALL_HIT,
+  escapeIdOf, nextMascotLine, quoteOf, writeEscaped,
+} from "@/lib/mascot";
+import { DAY_OFFSET_MS, liveDays, stageFor, useChannelStreaks, useStreaks, type Stage } from "@/lib/streak";
+import { roomKeyOf, useRoomCount } from "@/lib/roomStats";
 import StageArt from "./StageArt";
 
 type Props = {
@@ -21,11 +26,15 @@ type Props = {
   onRename?: (name: string) => Promise<unknown> | void;
   /** escaped mascots roam the whole site and only go home through their own chat */
   loose?: boolean;
+  /** the mascot quoting its book into the chat as a real message */
+  onPost?: (text: string) => void;
 };
+
+const DAY = 86400000;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
-export default function StreakMascot({ id, kind, title, days, name, href, onRename, loose = false }: Props) {
+export default function StreakMascot({ id, kind, title, days, name, href, onRename, loose = false, onPost }: Props) {
   const { tr, lang, member, toast } = useApp();
   const router = useRouter();
   const path = usePathname();
@@ -38,6 +47,41 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
   const [draft, setDraft] = useState(name ?? "");
   const [line, setLine] = useState("");
   const [talking, setTalking] = useState(true);
+  const [boom, setBoom] = useState<null | "grow" | "boom">(null);
+  const [dizzy, setDizzy] = useState(false);
+  // a reaction line stays on screen instead of being overwritten by the next idle thought
+  const holdUntil = useRef(0);
+  const taps = useRef<number[]>([]);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => { timers.current.forEach(clearTimeout); timers.current = []; }, []);
+  const later = useCallback((fn: () => void, ms: number) => { timers.current.push(setTimeout(fn, ms)); }, []);
+
+  /* ---------------- the answers its card has to give ---------------- */
+  const { streaks } = useStreaks();
+  const { streaks: channelStreaks } = useChannelStreaks();
+  const count = useRoomCount(roomKeyOf(kind, id));
+  // its place between every live streak of the group, channels and pairs together
+  const rank = useMemo(() => {
+    const rows = [
+      ...streaks.map((s) => ({ key: `pair:${s.id}`, days: liveDays(s) })),
+      ...channelStreaks.map((s) => ({ key: `channel:${s.id}`, days: liveDays(s) })),
+    ].filter((r) => r.days > 0).sort((a, b) => b.days - a.days);
+    const at = rows.findIndex((r) => r.key === `${kind}:${id}`);
+    return at < 0 ? null : { place: at + 1, total: rows.length };
+  }, [streaks, channelStreaks, kind, id]);
+  const [left, setLeft] = useState("--:--:--");
+  useEffect(() => {
+    if (!open) return;
+    const tick = () => {
+      const now = Date.now();
+      const next = (Math.floor((now + DAY_OFFSET_MS) / DAY) + 1) * DAY - DAY_OFFSET_MS;
+      const s = Math.max(0, Math.floor((next - now) / 1000));
+      setLeft(`${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`);
+    };
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [open]);
 
   const label = name?.trim() || (lang === "ar" ? stage.ar : stage.en);
   const ar = lang === "ar";
@@ -54,6 +98,47 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
    * Inside a chat it is pinned to the upper corner and only bobs there,
    * always in motion. Dragging it outside the chat makes it escape.
    * --------------------------------------------------------------- */
+  /** Say something now, and keep the idle chatter quiet until it has been read. */
+  const say = useCallback((text: string, hold = 5600) => {
+    setLine(text);
+    setTalking(true);
+    holdUntil.current = Date.now() + hold;
+  }, []);
+
+  /* --------------------------------------------------------------- *
+   * How it reacts to being touched
+   * A tap is a poke: it complains, then warns, and the sixth poke in a
+   * few seconds makes it swell up and explode. Slamming it into a wall
+   * hurts its head instead. A long press opens the card with the chat
+   * numbers: messages, time left today, and its place between the streaks.
+   * --------------------------------------------------------------- */
+  const blowUp = useCallback(() => {
+    setOpen(false);
+    setBoom("grow");
+    say(tr("أنا قلت لك لا تلمسني…", "I told you not to touch me…"), 1700);
+    later(() => { setBoom("boom"); say(tr("بووووووم!", "BOOOOOM!"), 2800); }, 1500);
+    later(() => setBoom(null), 3800);
+  }, [later, say, tr]);
+
+  const poke = useCallback(() => {
+    const now = Date.now();
+    const kept = taps.current.filter((t) => now - t < TAP_WINDOW);
+    kept.push(now);
+    taps.current = kept;
+    if (kept.length >= TAP_LIMIT) { taps.current = []; blowUp(); return; }
+    const line = TAP_LADDER[Math.min(kept.length - 1, TAP_LADDER.length - 1)];
+    say(tr(line.ar, line.en), 4200);
+  }, [blowUp, say, tr]);
+
+  const hitWall = useCallback(() => {
+    say(tr(WALL_HIT.ar, WALL_HIT.en), 4200);
+    setDizzy(true);
+    later(() => setDizzy(false), 950);
+  }, [later, say, tr]);
+
+  const acts = useRef({ poke, hitWall, open: () => setOpen(true) });
+  useEffect(() => { acts.current = { poke, hitWall, open: () => setOpen(true) }; }, [poke, hitWall]);
+
   const goHome = useCallback(() => {
     writeEscaped(null);
     setOpen(false);
@@ -64,7 +149,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
   const escape = useCallback(() => {
     setOpen(false);
     writeEscaped(escapeId);
-    toast(tr(`${label} هرب من الشات… شوف أثره وراه في الصفحات`, `${label} ran away… follow its trail across the pages`));
+    toast(tr(`${label} هرب وهو يصارخ… شوف أثره وراه في الصفحات`, `${label} ran off screaming… follow its trail across the pages`));
   }, [escapeId, label, toast, tr]);
 
   const home = useRef(goHome);
@@ -75,12 +160,29 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
   // replies, skipping anything it said recently, and it always opens with its stage line so the
   // first thing you read makes sense. Computed after mount so the server and client never differ.
   useEffect(() => {
+    // escaped: it spins hysterically and keeps screaming the two lines
+    if (loose) {
+      let i = 0;
+      setLine(ar ? SCREAM_LINES[0].ar : SCREAM_LINES[0].en);
+      setTalking(true);
+      const t = setInterval(() => {
+        const l = SCREAM_LINES[i % SCREAM_LINES.length];
+        i += 1;
+        setLine(ar ? l.ar : l.en);
+        setTalking(true);
+      }, 2800);
+      return () => clearInterval(t);
+    }
     setLine(nextMascotLine(stage, title, ar, true));
     // a hidden tab keeps its timers, but nobody is reading: pause the chatter until it is back
     let timer: ReturnType<typeof setInterval> | null = null;
     const start = () => {
       if (timer) return;
-      timer = setInterval(() => { setLine(nextMascotLine(stage, title, ar)); setTalking(true); }, SPEAK_EVERY);
+      timer = setInterval(() => {
+        if (Date.now() < holdUntil.current) return;
+        setLine(nextMascotLine(stage, title, ar));
+        setTalking(true);
+      }, SPEAK_EVERY);
     };
     const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
     const onVis = () => (document.hidden ? stop() : start());
@@ -88,7 +190,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
     document.addEventListener("visibilitychange", onVis);
     const hide = setTimeout(() => setTalking(false), 8000);
     return () => { stop(); clearTimeout(hide); document.removeEventListener("visibilitychange", onVis); };
-  }, [stage, title, ar]);
+  }, [stage, title, ar, loose]);
 
   /* ---------------- motion: anchored, but never still ---------------- */
   useEffect(() => {
@@ -241,9 +343,17 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       node.addEventListener("animationend", () => node.remove(), { once: true });
     };
 
+    // a long press is "كبس": it opens the card with the chat numbers, a short tap is a poke
+    let pressTimer: ReturnType<typeof setTimeout> | null = null;
+    let longFired = false;
+    const clearPress = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
+
     const onDown = (e: PointerEvent) => {
       const node = body.current;
       if (!node) return;
+      longFired = false;
+      clearPress();
+      pressTimer = setTimeout(() => { longFired = true; acts.current.open(); }, 430);
       state.drag = true;
       state.moved = 0;
       state.downAt = performance.now();
@@ -264,11 +374,13 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       state.x = e.clientX - rect.left - state.ox;
       state.y = e.clientY - rect.top - state.oy;
       state.moved = Math.max(state.moved, Math.hypot(e.clientX - state.downX, e.clientY - state.downY));
+      if (state.moved > 8) clearPress();
       state.samples.push({ x: state.x, y: state.y, t: performance.now() });
       if (state.samples.length > 6) state.samples.shift();
     };
     const onUp = (e: PointerEvent) => {
       if (!state.drag) return;
+      clearPress();
       state.drag = false;
       body.current?.classList.remove("dragging");
       const now = performance.now();
@@ -279,8 +391,18 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
         state.vx = clamp((z.x - a.x) / dt, -20, 20);
         state.vy = clamp((z.y - a.y) / dt, -20, 20);
       }
-      // a tap (not a drag) makes it hop and opens its card, exactly like the demo file
+      // a long press already did its job (opened the card): nothing else happens
+      if (longFired) { e.stopPropagation(); return; }
+
+      // slammed into a wall: it hit its head. Fast release close to any edge of its own frame.
+      const speed = Math.hypot(state.vx, state.vy);
+      const pad2 = state.size * 0.3;
+      const frame = bounds();
+      const edge = state.x <= pad2 + 8 || state.x >= frame.w - pad2 - 8 || state.y <= pad2 + 8 || state.y >= frame.h - pad2 - 8;
+      if (state.moved > 26 && (speed > 6.5 || (edge && speed > 3))) acts.current.hitWall();
+
       if (state.moved < 8 && now - state.downAt < 520) {
+        // a poke: it complains, then warns, then explodes
         state.vy = -9;
         state.vx += (Math.random() - 0.5) * 4;
         const node = body.current;
@@ -290,13 +412,13 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
           node.classList.add("pulse");
           setTimeout(() => node.classList.remove("pulse"), 480);
         }
-        setOpen((o) => !o);
+        acts.current.poke();
       }
-      else {
+      else if (!loose) {
         // dragging it out of the chat is the way to shoo it away
         const rect = box.getBoundingClientRect();
         const outside = e.clientX < rect.left - 6 || e.clientX > rect.right + 6 || e.clientY < rect.top - 6 || e.clientY > rect.bottom + 6;
-        if (!loose && outside) runAway.current();
+        if (outside) runAway.current();
       }
       e.stopPropagation();
     };
@@ -347,7 +469,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
     <div className={`mascot-layer ${loose ? "loose" : ""}`} ref={layer}>
       {loose && <div className="mascot-crumbs" ref={crumbs} aria-hidden />}
       <div
-        className="mascot"
+        className={`mascot ${dizzy ? "dizzy" : ""}`}
         ref={body}
         role="button"
         tabIndex={0}
@@ -360,7 +482,23 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
           </span>
         )}
         <span className={`mascot-glow stage-${stage.id}`} />
-        <StageArt stage={stage} className="mascot-art" sparks alt={label} eager />
+        <StageArt
+          stage={stage}
+          className={`mascot-art ${loose ? "hysteric" : ""} ${boom === "grow" ? "grow" : ""}`}
+          sparks
+          alt={label}
+          eager
+        />
+        <button
+          type="button"
+          className="mascot-info"
+          aria-label={tr("معلومات الشات", "Chat info")}
+          title={tr("معلومات الشات", "Chat info")}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); setOpen(true); }}
+        >
+          <Info size={13} strokeWidth={2.6} />
+        </button>
         {talking && !open && line && (
           <span className="mascot-bubble" style={{ borderColor: stage.glow }}>{line}</span>
         )}
@@ -379,6 +517,15 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
               <div><b className="chrome-text">{days}</b><span>{tr("يوم ستريك", "day streak")}</span></div>
               <div><b className="chrome-text">{title}</b><span>{kind === "channel" ? tr("القناة", "channel") : tr("شريك الستريك", "streak partner")}</span></div>
             </div>
+            {/* the chat numbers the poke/long-press is supposed to give: messages, next day, rank */}
+            <div className="mascot-stats">
+              <div><b className="chrome-text">{count ?? "—"}</b><span>{tr("رسالة وصلت", "messages here")}</span></div>
+              <div><b className="chrome-text">{rank ? `${rank.place} / ${rank.total}` : "—"}</b><span>{tr("ترتيبه بين كل الستريكات", "rank between all streaks")}</span></div>
+              <div className="span2"><b className="chrome-text tabular-nums">{left}</b><span>{tr("باقي على اليوم اللي بعده", "left until its next day")}</span></div>
+            </div>
+            <p className="muted mt-2 text-[.66rem]">
+              {tr("كبسة طويلة عليه تطلّع هالمعلومات. ولا تلمسه أكثر من ٥ مرات.", "A long press shows this card. Don't poke it more than five times.")}
+            </p>
             {editing ? (
               <div className="mt-3 flex gap-2">
                 <input className="field" maxLength={24} value={draft} autoFocus placeholder={tr("اسمه…", "Its name…")} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
@@ -390,6 +537,17 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
               </button>
             )}
             <p className="muted mt-2 text-xs">{tr("الاسم يُحفظ للجميع ويشوفه كل من في هذا الشات.", "The name is saved for everyone in this chat.")}</p>
+            {/* its book: say a quote, or post it into the chat as a real message */}
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <button type="button" className="lg lg-sm" onClick={() => say(quoteOf(), 9000)}>
+                <Quote /> {tr("اقتبس منه", "Quote it")}
+              </button>
+              {onPost && (
+                <button type="button" className="lg lg-sm" onClick={() => { onPost(quoteOf()); setOpen(false); }}>
+                  <Send /> {tr("ابعتها للشات", "Post to chat")}
+                </button>
+              )}
+            </div>
             {loose ? (
               <>
                 <p className="muted mt-2 text-xs">{tr("هرب من شاته وضايل يتنقّل بين الصفحات — الأثر اللي وراه يبيّن وين مرق.", "It left its chat and roams every page — the trail behind it shows where it went.")}</p>
@@ -400,6 +558,17 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
             )}
           </div>
         </div>
+      )}
+      {boom && typeof document !== "undefined" && createPortal(
+        <div className="mascot-boom" data-phase={boom} aria-hidden>
+          <span className="boom-core" />
+          <span className="boom-ring" />
+          {Array.from({ length: 18 }, (_, i) => (
+            <i key={i} className="boom-ember" style={{ ["--i" as string]: i }} />
+          ))}
+          {boom === "boom" && <span className="boom-text">{tr("بووووووم", "BOOM")}</span>}
+        </div>,
+        document.body,
       )}
     </div>
   );

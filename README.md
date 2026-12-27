@@ -2,6 +2,10 @@
 
 ## One-time Firebase setup (required)
 1. **Realtime Database → Rules:** paste `database.rules.json` and publish (or `npx firebase-tools deploy --only database`).
+   Two nodes are new in this round: `wall/<channelId>` (the mascot's permanent tablets, readable by all,
+   writable by any member) and `roomCounts/<room>` (a `+1`-per-send counter used by its card). Without
+   them the wall falls back to its local copy and the counter reads «—», so nothing breaks — but publish
+   the rules to get both.
    The rules are the whole access-control layer: streak rows are writable only by the two members of the pair,
    streak days can only grow by one per write, `messageCounts` by forty, notification types are restricted to the
    personal ones, and card/message/sticker images must be real `png|jpeg|webp` data URLs.
@@ -226,6 +230,24 @@ Every member can put their own picture behind their card.
 - The image is displayed at full opacity (no fading/blur); `.mcard-scrim` in `globals.css` only
   darkens the top strip and the bottom band behind the info panel, so names stay readable while the
   middle of the photo keeps every detail.
+
+## The mascot: its book, its wall, and how it reacts
+- **What it knows.** `src/lib/mascotKnowledge.ts` holds the owner's material verbatim: the 220 quotes
+  (11 groups × 20) and the two chapters he uploaded (`ليجند ماينرز` 18 beats, `الهاوية` 45 beats), plus
+  `FREE_WILL = «الإرادة الحرة هي وهم»`. About 30% of its bubbles are a quote, 9% a story beat, and its
+  card can quote one aloud or **post it into the chat as a real message** (`onPost`).
+- **The permanent messages in a public chat.** They are deliberately *not* normal messages: the chat only
+  pages the last 20 rows, so anything posted there scrolls away. `useWall()` renders a fixed strip above
+  the messages from `wall/<channelId>` — the free-will line is repeated every third tablet (9 of 26) and
+  the rest alternate quotes and story beats. The list is reproducible from the room id, so the strip is
+  never empty: before the first write, in read-only mode and with the rules unpublished.
+- **Touching it.** A short tap is a poke: «خلاص لا عاد تلمسني», then the warning ladder, and the **sixth
+  poke inside 6 s** makes it swell, explode (a full-screen fire/embers overlay on `<body>`, so the whole
+  place burns) and then return to normal. Slamming it fast into a wall makes it shout «احح لك راسي».
+  A **long press** (or the ⓘ button) opens its card: streak days, messages in that room, its rank between
+  every live streak, and a live countdown to the next streak day (UTC+1 midnight).
+- **When it escapes** it spins hysterically (`mascotSpin`) and keeps screaming «طالبك فزعة لا ترجعني» and
+  «والله كاره شات داك», leaves a crumb trail behind it, and carries a tag saying which chat it came from.
 
 ## Intro, motion and performance
 - **The intro can be skipped from the second 2** (`canSkip` in `src/components/intro/Intro.tsx`): the
