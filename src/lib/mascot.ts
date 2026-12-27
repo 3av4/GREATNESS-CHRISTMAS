@@ -203,24 +203,12 @@ export const SCREAM_LINES: Line[] = [
   { ar: "والله كاره شات داك", en: "I swear I hate that chat" },
 ];
 
-/** The taps warning ladder — the first and last lines are the owner's own words. */
-export const TAP_LADDER: Line[] = [
-  { ar: "خلاص لا عاد تلمسني", en: "Enough — don't touch me again" },
-  { ar: "قلت خلاص… لا تلمسني", en: "I said enough… don't touch me" },
-  { ar: "آخر تحذير، أنا أحذرك", en: "Last warning, I'm warning you" },
-  { ar: "لا لا لا… أنا بحذر فيك", en: "No no no… I'm warning you" },
-  { ar: "أنا رح أنفجر، والله رح أنفجر", en: "I'm going to blow up, I swear" },
-];
+/** What a poke gets: one line, every time. Nothing builds up and it never gets angry. */
+export const POKE_LINE: Line = { ar: "خلاص لا عاد تلمسني", en: "Enough — don't touch me again" };
 export const WALL_HIT: Line = { ar: "احح لك راسي", en: "Ouch — my head!" };
 
-/** Pressed one time too many: it loses it, runs, and drags every streak with it for five seconds. */
-export const ANGER_LINES: Line[] = [
-  { ar: "أنا عصبت! شوفوا كل الستريكات وراي", en: "I'm angry! Look — every streak is behind me" },
-  { ar: "قلت لكم لا تلمسوني… الحين شوفوا", en: "I said don't touch me… now watch" },
-  { ar: "كل الستريكات طلعت تجري معي!", en: "Every streak is running with me!" },
-];
-/** how long a second poke still counts as "again" */
-export const TAP_WINDOW = 6000;
+
+
 
 export function nextMascotLine(stage: Stage, partner: string, ar: boolean, first = false): string {
   const say = (l: Line) => (ar ? l.ar : l.en).replace("{p}", partner);
