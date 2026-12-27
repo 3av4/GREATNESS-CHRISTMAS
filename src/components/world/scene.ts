@@ -2,6 +2,13 @@ import type * as BJS from "@babylonjs/core";
 import { GLSL, WGSL } from "./shaders";
 
 export type SceneMode = "intro" | "gate" | "home" | "ambient";
+/**
+ * `max`   — full power: WebGPU when available, native pixels, bloom + depth of field, dense snow.
+ * `normal`— the balanced profile the world has always used, and it keeps adapting to the real fps.
+ * `low`   — everything else is dropped: no post-processing extras, ~60 % of the pixels, light snow.
+ */
+export type Quality = "max" | "normal" | "low";
+export type WorldOptions = { quality?: Quality; allowWebGPU?: boolean };
 export type World = {
   kind: "webgpu" | "webgl2";
   setMode(m: SceneMode): void;
@@ -42,16 +49,21 @@ async function createEngine(B: typeof BJS, host: HTMLElement, allowWebGPU: boole
   return { engine, canvas, kind: "webgl2" as const };
 }
 
-export async function createWorld(host: HTMLElement, onLost: () => void, allowWebGPU = true): Promise<World> {
+export async function createWorld(host: HTMLElement, onLost: () => void, opts: WorldOptions = {}): Promise<World> {
+  const quality: Quality = opts.quality ?? "normal";
   const B = await import("@babylonjs/core");
-  const { engine, canvas, kind } = await createEngine(B, host, allowWebGPU);
+  const { engine, canvas, kind } = await createEngine(B, host, opts.allowWebGPU !== false && quality !== "low");
   const V = B.Vector3;
   const C3 = (h: string) => B.Color3.FromHexString(h);
 
   const cores = navigator.hardwareConcurrency || 4;
   const small = Math.min(innerWidth, innerHeight) < 700;
-  const tier = cores <= 4 ? 0 : small ? 1 : 2;
-  const baseScale = 1 / Math.min(window.devicePixelRatio || 1, tier === 2 ? 1.5 : 1.25);
+  // the detected tier is the "normal" profile; `max` and `low` pin it to the ends of the ladder
+  const detected = cores <= 4 ? 0 : small ? 1 : 2;
+  const tier = quality === "max" ? 2 : quality === "low" ? 0 : detected;
+  const dpr = window.devicePixelRatio || 1;
+  // hardwareScalingLevel > 1 renders fewer pixels than the CSS box (cheap), < 1 supersamples
+  const baseScale = quality === "low" ? 1.6 : quality === "max" ? 1 / Math.min(dpr, 2) : 1 / Math.min(dpr, tier === 2 ? 1.5 : 1.25);
   let scale = baseScale;
   engine.setHardwareScalingLevel(scale);
 
@@ -98,7 +110,7 @@ export async function createWorld(host: HTMLElement, onLost: () => void, allowWe
   sky.applyFog = false;
 
   // ---------- real-time reflections of the sky for ice ----------
-  const probe = new B.ReflectionProbe("probe", tier === 2 ? 256 : 128, scene);
+  const probe = new B.ReflectionProbe("probe", quality === "low" ? 64 : tier === 2 ? 256 : 128, scene);
   probe.renderList!.push(sky);
   probe.refreshRate = tier === 0 ? 0 : 6;
   probe.position = new V(0, 2, 0);
@@ -168,7 +180,7 @@ export async function createWorld(host: HTMLElement, onLost: () => void, allowWe
     return c;
   };
   const r = rng(42);
-  for (let i = 0; i < (tier === 0 ? 14 : 30); i++) {
+  for (let i = 0; i < (quality === "low" ? 8 : tier === 0 ? 14 : 30); i++) {
     const side = i % 2 ? 1 : -1;
     spawnCrystal(new V(side * (7 + r() * 9), -4.2 + r() * 0.8, -6 + r() * 20), 0.25 + r() * 0.55, 1.2 + r() * 3.2, -side * r() * 0.55, r() * 3);
   }
@@ -281,7 +293,7 @@ export async function createWorld(host: HTMLElement, onLost: () => void, allowWe
     ps.blendMode = B.ParticleSystem.BLENDMODE_ADD;
     return ps;
   };
-  const snowCap = [600, 1600, 3500][tier];
+  const snowCap = quality === "low" ? 420 : [600, 1600, 3500][tier];
   const snow = particles("snow", snowCap);
   snow.emitter = new V(0, 12, 4);
   snow.createBoxEmitter(new V(-0.3, -1, -0.1), new V(0.3, -1, 0.1), new V(-28, -2, -18), new V(28, 4, 22));
@@ -296,13 +308,13 @@ export async function createWorld(host: HTMLElement, onLost: () => void, allowWe
   snow.preWarmStepOffset = 4;
 
   // intro: snow converging to the centre
-  const gather = particles("gather", [500, 1200, 2500][tier]);
+  const gather = particles("gather", quality === "low" ? 320 : [500, 1200, 2500][tier]);
   gather.emitter = new V(0, 0.5, 0);
   gather.createSphereEmitter(14, 0.2);
   gather.minEmitPower = -4.5; gather.maxEmitPower = -3;
   gather.minLifeTime = 2.2; gather.maxLifeTime = 3.2;
   gather.minSize = 0.04; gather.maxSize = 0.16;
-  gather.emitRate = [180, 420, 850][tier];
+  gather.emitRate = quality === "low" ? 120 : [180, 420, 850][tier];
   gather.color1 = new B.Color4(0.44, 0.91, 1, 1);
   gather.color2 = new B.Color4(0.95, 0.98, 1, 1);
   gather.colorDead = new B.Color4(0, 0.2, 1, 0);
@@ -328,7 +340,7 @@ export async function createWorld(host: HTMLElement, onLost: () => void, allowWe
   const starRoot = new B.TransformNode("starRoot", scene);
   const starTex = new B.Texture("/brand/star.webp", scene);
   starTex.hasAlpha = true;
-  const layers = tier === 0 ? 6 : 12;
+  const layers = quality === "low" ? 4 : tier === 0 ? 6 : 12;
   const starMats: BJS.ShaderMaterial[] = [];
   for (let i = layers - 1; i >= 0; i--) {
     const m = new B.ShaderMaterial("chrome" + i, scene, "gsChrome", {
@@ -354,12 +366,14 @@ export async function createWorld(host: HTMLElement, onLost: () => void, allowWe
 
   // ---------- post-processing ----------
   const pipe = new B.DefaultRenderingPipeline("pipe", tier > 0, scene, [camera]);
-  pipe.fxaaEnabled = true;
+  pipe.fxaaEnabled = tier > 0 && quality !== "low";
   pipe.bloomEnabled = tier > 0;
   pipe.bloomThreshold = 0.72;
   pipe.bloomWeight = 0.32;
   pipe.bloomKernel = 48;
   pipe.bloomScale = 0.5;
+  // "max" also gets 4x MSAA on top of FXAA — only worth it on devices that asked for it
+  if (quality === "max") pipe.samples = 4;
   if (tier === 2) {
     pipe.depthOfField.focalLength = 60;
     pipe.depthOfField.fStop = 3.5;
@@ -421,7 +435,7 @@ export async function createWorld(host: HTMLElement, onLost: () => void, allowWe
       pipe.imageProcessing.exposure = 0.04 + smooth(0.6, 6, t) * 0.96 - smooth(13.4, 16, t) * 0.25;
       core.visibility = 1;
       (core.material as BJS.StandardMaterial).alpha = smooth(1.5, 5, t) * (0.55 + Math.sin(time * 2) * 0.1) * (1 - smooth(14, 17, t));
-      gather.emitRate = t < 12 ? [180, 420, 850][tier] : 40;
+      gather.emitRate = t < 12 ? (quality === "low" ? 120 : [180, 420, 850][tier]) : 40;
       // the chrome star arrives with weight
       const arrive = clamp((t - 5) / 7);
       const e = 1 - Math.pow(1 - arrive, 3);
@@ -454,7 +468,8 @@ export async function createWorld(host: HTMLElement, onLost: () => void, allowWe
   const loop = () => {
     frame++;
     if (!motion && mode !== "intro") { if (stillFrames++ > 150) return; }
-    if (mode === "ambient" && frame % 2) return;
+    // ambient renders every other frame to save battery — `max` keeps every frame
+    if (mode === "ambient" && frame % 2 && quality !== "max") return;
     update();
     scene.render();
     renders++;
@@ -466,7 +481,7 @@ export async function createWorld(host: HTMLElement, onLost: () => void, allowWe
       const fps = (renders * 1000) / elapsed;
       renders = 0;
       lastCheck = now;
-      const target = mode === "ambient" ? 26 : 48;
+      const target = mode === "ambient" ? (quality === "max" ? 55 : 26) : 48;
       if (now - lastScaleChange > 8000) {
         const next = fps < target * 0.6 ? Math.min(scale * 1.15, 2) : fps > target * 1.5 ? Math.max(scale / 1.1, baseScale) : scale;
         if (next !== scale) { scale = next; lastScaleChange = now; engine.setHardwareScalingLevel(scale); }

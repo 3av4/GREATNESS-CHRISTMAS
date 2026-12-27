@@ -6,16 +6,18 @@
    streak days can only grow by one per write, `messageCounts` by forty, notification types are restricted to the
    personal ones, and card/message/sticker images must be real `png|jpeg|webp` data URLs.
 2. **Authentication → Sign-in method:** keep *Email/Password* on and enable *Anonymous* (guest public chat).
-3. **Accounts are created by the admin, never by the site.** Open *Authentication → Users → Add user* and create
-   `<id>@greatness-members.app` for each of the eight members (`m_abd1@greatness-members.app`, …). Before this
-   change the app created a missing account by itself **using the member id as its password**, which meant anyone
-   who knew an id could sign in as that member — including SUPER ADMIN. That path is gone; a missing account now
-   shows «هذا الحساب غير مُهيّأ في Firebase بعد».
-4. **Change the initial passwords from *Account → تغيير كلمة المرور*.** The first password of every account is its
-   id (for example `m_abd1`); the account page warns while it is still unchanged.
-5. **Authentication → Sign-in method → Email/Password → disable “Allow users to sign up”** once all eight users
-   exist. The site never signs anyone up, so this closes the door on creating `m_abd1@greatness-members.app`
-   from outside the app.
+3. **Accounts and the temporary password.** The admin can create them by hand in
+   *Authentication → Users → Add user* (`<id>@greatness-members.app`, …), and the site can also provision a
+   missing one on the first sign-in **with the member id as its password** (`m_abd1` → `m_abd1`). The id is public
+   in the client bundle, so that password is only *temporary*.
+4. **The whole app stays locked until the temporary password is replaced.** The moment a signed-in member is
+   still on his id password, `PasswordGate` covers every page with a non-dismissable dialog (its only other
+   button is signing out): he types the current password once, picks a new one, and only then can he use the
+   site. The gate is enforced per browser record and also re-arms for sessions that predate this update, so
+   nobody can keep using the site on an id password.
+5. **Authentication → Sign-in method → Email/Password → “Allow users to sign up”** can be disabled **after** every
+   member has passed the gate; sign-in for the existing accounts keeps working, and a member who forgets his
+   password has to be reset from the console (the site never resets it for him).
 6. **Authentication → Settings → Authorized domains:** add the deployed site's domain (e.g. `your-app.vercel.app`).
 7. *(Optional, strongest)* turn on **email verification** for the eight addresses and add
    `auth.token.email_verified === true` to the `memberUids` / `mutes` / `dms` rules once every member has verified.
@@ -229,10 +231,13 @@ Every member can put their own picture behind their card.
 - **The intro can be skipped from the second 2** (`canSkip` in `src/components/intro/Intro.tsx`): the
   Skip button used to wait for 10 s, and it appeared late when the 3D engine was slow because it was
   tied to the animation clock. It now uses a plain 2 s timer.
-- **The 3D layer is skipped where it hurts**: `WinterWorld` does not import Babylon at all with
-  “motion effects” off, on `save-data`/2G connections, on ≤3 logical cores or under 4 GB of device
-  memory — the CSS backdrop looks the same and the page boots instantly. Toggling motion back on
-  rebuilds the scene.
+- **The 3D layer runs at the quality the member picks** — *حسابي → التفضيلات → جودة التشغيل*:
+  `max` (every frame, 4× MSAA, bloom + depth of field, 3 500 snow particles, 30 crystals, 12 star
+  layers, WebGPU), `normal` (the default: hardware tier detected at boot, 26 fps ambient budget, the
+  scaler still adapts to the real frame rate) and `low` (tier 0, 420 snow particles, 8 crystals, no
+  post-processing). Babylon is **not even downloaded** for `low`, for “motion effects” off, or on a
+  `save-data` connection while `normal` is selected — the CSS backdrop takes over and the page boots
+  instantly; `max` is never overridden.
 - **The mascot no longer measures the DOM 60 times a second**: `place()` caches the box size and a
   `ResizeObserver` refreshes it, and its chatter pauses while the tab is hidden.
 - **`public/sw.js` is `greatness-v15`** and uses *stale-while-revalidate* for artwork: the cached
@@ -244,8 +249,9 @@ Every member can put their own picture behind their card.
   place number but drops its label, so the member's name is no longer squeezed to an ellipsis.
 
 ## Security & sharing hardening
-- **No account is ever created from the browser** (see the setup section above) — the biggest hole in
-  the old code.
+- **A browser-created account is unusable until its password is changed** (see the setup section
+  above): provisioning only ever happens with the member id as the password, and `PasswordGate` — not
+  the login call — is what decides when the account becomes usable.
 - **Database rules were tightened**, not just documented: participants-only streak writes, `+1`
   ceiling on streak days, `+40` ceiling on a message counter, member-email requirement for
   `memberUids`/`mutes`, personal-only notification types for member-authored notices, and

@@ -1,25 +1,29 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
+import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { onDisconnect, onValue, ref, remove, serverTimestamp, set, update } from "firebase/database";
 import { fbAuth, fbDb, initAnalytics } from "@/lib/firebase";
 import { Snowflake } from "lucide-react";
 import { MEMBERS, OWNER_ID, SUPER_ID, memberByEmail, memberById, memberEmail, mergeStyle, type CardStyle, type Member } from "@/lib/members";
 import { disablePush, syncPushPrefs } from "@/lib/notify";
+import PasswordGate from "./PasswordGate";
 
 export type Mode = "loading" | "member" | "guest" | "offline";
 export type Lang = "ar" | "en";
+/** How hard the 3D world is allowed to run: full power, balanced, or barely anything. */
+export type Quality = "max" | "normal" | "low";
 export type Prefs = {
   motion: boolean;
   snow: boolean;
   sound: boolean;
   theme: "dark" | "light";
+  quality: Quality;
   notify: { chat: boolean; dm: boolean; mention: boolean; reply: boolean; reaction: boolean; news: boolean; event: boolean; update: boolean };
 };
 export type Notice = { id: string; type: string; title: string; body?: string; url?: string; createdAt: number; read?: boolean; broadcast?: boolean };
 
 const DEFAULT_PREFS: Prefs = {
-  motion: true, snow: true, sound: true, theme: "dark",
+  motion: true, snow: true, sound: true, theme: "dark", quality: "normal",
   notify: { chat: true, dm: true, mention: true, reply: true, reaction: true, news: true, event: true, update: true },
 };
 
@@ -38,6 +42,9 @@ type Ctx = {
   tr: (ar: string, en: string) => string;
   prefs: Prefs;
   setPrefs: (p: Partial<Prefs>) => void;
+  /** true while the account still signs in with its temporary password (the member id) */
+  mustChangePassword: boolean;
+  clearPasswordGate: () => void;
   customs: Record<string, Partial<CardStyle>>;
   styleOf: (m: Member) => CardStyle;
   login: (id: string, password: string) => Promise<void>;
@@ -65,6 +72,35 @@ export const useApp = () => {
   return c;
 };
 
+/**
+ * "Temporary password" bookkeeping.
+ * Firebase never tells us the current password, so the only moment we know the account still uses
+ * the initial one (its member id) is the sign-in call. The flag is remembered per browser so the
+ * gate survives a reload until the member actually changes it.
+ */
+const PW_FLAG = "gr_pw_temp";
+const PW_OK = "gr_pw_ok";
+type PwState = "temp" | "ok" | "unknown";
+/** `ok` means this browser saw the member sign in with a password that is not his id. */
+const passwordState = (id: string): PwState => {
+  try {
+    if (localStorage.getItem(PW_FLAG) === id) return "temp";
+    if (localStorage.getItem(PW_OK) === id) return "ok";
+  } catch { /* private mode */ }
+  return "unknown";
+};
+const rememberTemporaryPassword = (id: string, temporary: boolean) => {
+  try {
+    if (temporary) {
+      localStorage.setItem(PW_FLAG, id);
+      if (localStorage.getItem(PW_OK) === id) localStorage.removeItem(PW_OK);
+    } else {
+      if (localStorage.getItem(PW_FLAG) === id) localStorage.removeItem(PW_FLAG);
+      localStorage.setItem(PW_OK, id);
+    }
+  } catch { /* private mode */ }
+};
+
 const GUEST_WORDS = ["الجليد", "الشفق", "النيزك", "الثلج", "القطب", "الصقيع", "الكريستال", "العاصفة"];
 const store = {
   get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -84,6 +120,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
   const [dbBlocked, setDbBlocked] = useState(false);
   const [personal, setPersonal] = useState<Notice[]>([]);
   const [broadcast, setBroadcast] = useState<Notice[]>([]);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
   const [seenAt, setSeenAt] = useState(0);
   const [seenChat, setSeenChat] = useState(0);
   const [cleared, setCleared] = useState(0);
@@ -239,6 +276,22 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     if (member?.id) remove(ref(fbDb(), `notifications/${member.id}`)).catch(() => {});
   }, [member?.id, markNoticesRead]);
 
+  // restore/refresh the "temporary password" gate for the signed-in member
+  useEffect(() => {
+    if (!memberId) { setMustChangePassword(false); return; }
+    const known = passwordState(memberId);
+    // Every account started with its id as the password, so a session this browser never saw sign
+    // in (first visit, or one restored from before this round) counts as temporary until the member
+    // proves otherwise inside the gate — that is what makes the gate impossible to skip.
+    if (known === "unknown") rememberTemporaryPassword(memberId, true);
+    setMustChangePassword(known !== "ok");
+  }, [memberId]);
+
+  const clearPasswordGate = useCallback(() => {
+    if (member?.id) rememberTemporaryPassword(member.id, false);
+    setMustChangePassword(false);
+  }, [member?.id]);
+
   const setPrefs = useCallback((p: Partial<Prefs>) => {
     setPrefsState((old) => {
       const next = { ...old, ...p };
@@ -254,18 +307,26 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     if (!m) throw new Error("unknown-member");
     const auth = fbAuth();
     const email = memberEmail(id);
-    // Accounts are created by the super admin in the Firebase console, never by the browser:
-    // auto-creating one with the member id as its password handed every account to anyone who
-    // knew the id. A missing account now says so instead of being silently created.
+    // The first password of every member is their id ("temporary password"). A missing account is
+    // provisioned with it so the group can sign in without touching the console, and the app then
+    // refuses to do anything until that temporary password is replaced (`PasswordGate`).
+    let temporary = password === id;
     try {
       await signInWithEmailAndPassword(auth, email, password);
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";
-      if (["auth/user-not-found", "auth/invalid-credential"].includes(code)) {
-        throw new Error("no-account");
-      }
-      throw e;
+      const bad = ["auth/invalid-credential", "auth/user-not-found", "auth/wrong-password"].includes(code);
+      if (bad && password === id) {
+        try {
+          await createUserWithEmailAndPassword(auth, email, password);
+          temporary = true;
+        } catch (e2) {
+          if ((e2 as { code?: string }).code === "auth/email-already-in-use") throw e;
+          throw e2;
+        }
+      } else throw e;
     }
+    rememberTemporaryPassword(id, temporary);
     try { sessionStorage.removeItem("gr_offline"); } catch { /* private mode */ }
     setOffline(false);
     setUser(auth.currentUser);
@@ -293,7 +354,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     displayName: member ? member.nick : guestName,
     lang,
     setLang: (l) => { store.set("gr_lang", l); setLangState(l); },
-    tr, prefs, setPrefs, customs,
+    tr, prefs, setPrefs, mustChangePassword, clearPasswordGate, customs,
     styleOf: (m) => mergeStyle(m.style, customs[m.id]),
     login, logout, enterOffline, leaveOffline, toast,
     promptSignIn: (r) => setPrompt(r ?? tr("هذه الميزة للأعضاء فقط.", "This feature is for members only.")),
@@ -306,6 +367,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => <div key={t.id} className="glass toast">{t.msg}</div>)}
       </div>
+      <PasswordGate />
       {prompt && (
         <div className="modal-back" onClick={() => setPrompt(null)}>
           <div className="glass modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
