@@ -46,13 +46,10 @@ export function CardFace({ member, style, transition }: { member: Member; style:
         <span className="sweep" />
         <span className="frost a" />
         <span className="frost b" />
-        <div className="absolute inset-x-4 top-4 flex justify-between text-xl" dir="ltr">
-          <span>{member.badges.join(" ")}</span>
-          <span>{style.emblems.join(" ")}</span>
-        </div>
-        <div className="mcard-info">
-          <div className="mcard-name-row">
-            <span className="mcard-name" style={{ color: style.nameColor }}>{lang === "ar" ? member.nick : member.nickEn}</span>
+        <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2 text-xl" dir="ltr">
+          <span className="flex items-center gap-2">
+            <span>{member.badges.join(" ")}</span>
+            {/* the owner's mark, up here in the corner with the badges */}
             {member.id === OWNER_ID && (
               <span
                 className="gold-11"
@@ -72,7 +69,11 @@ export function CardFace({ member, style, transition }: { member: Member; style:
                 <b>11</b>
               </span>
             )}
-          </div>
+          </span>
+          <span>{style.emblems.join(" ")}</span>
+        </div>
+        <div className="mcard-info">
+          <div className="mcard-name" style={{ color: style.nameColor }}>{lang === "ar" ? member.nick : member.nickEn}</div>
           <div className="text-xs opacity-75">{lang === "ar" ? member.real : member.realEn} · {member.age} {tr("سنة", "yrs")}</div>
           <div className="mt-1 flex flex-wrap justify-center gap-1">
             <span className="rank" style={{ background: rank.gradient }}>{rank.labelEn}</span>
