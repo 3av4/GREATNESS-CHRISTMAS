@@ -11,7 +11,7 @@ import LooseMascot from "./streak/LooseMascot";
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { mode, tr, dbBlocked, isSuper } = useApp();
+  const { mode, tr, dbBlocked, isSuper, mustChangePassword } = useApp();
   const worldRef = useRef<World | null>(null);
   const [engine, setEngine] = useState<EngineState>("loading");
   const [intro, setIntro] = useState<boolean | null>(null);
@@ -30,6 +30,17 @@ export default function Shell({ children }: { children: ReactNode }) {
     if (intro !== null) document.documentElement.classList.remove("intro-pending");
   }, [intro]);
 
+  // the temporary-password gate covers the whole app, so the 25 s intro must not run behind it —
+  // it also marks itself as seen, so it is not replayed after the password is changed
+  useEffect(() => {
+    if (!mustChangePassword) return;
+    setIntro((cur) => {
+      if (!cur) return cur;
+      try { sessionStorage.setItem("gr_intro", "1"); } catch { /* ignore */ }
+      return false;
+    });
+  }, [mustChangePassword]);
+
   const modeRef = useRef(mode);
   useEffect(() => { modeRef.current = mode; }, [mode]);
   const done = useCallback(() => {
@@ -43,7 +54,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <WinterWorld mode={scene} worldRef={worldRef} onState={onState} />
-      {intro && <Intro engine={engine} worldRef={worldRef} onDone={done} />}
+      {intro && !mustChangePassword && <Intro engine={engine} worldRef={worldRef} onDone={done} />}
       <div className={`app ${intro ? "app-hidden" : ""}`} inert={!!intro}>
         <FloatingNav />
         {mode === "offline" && <div className="banner glass">{tr("وضع القراءة فقط — تعذّر الاتصال بـ Firebase.", "Read-only mode — Firebase is unreachable.")}</div>}

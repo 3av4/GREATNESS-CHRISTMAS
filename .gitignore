@@ -27,3 +27,6 @@ next-env.d.ts
 # python helpers
 __pycache__/
 *.pyc
+
+# platform preview artifacts
+.arena-preview/

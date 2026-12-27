@@ -15,16 +15,16 @@ export default function WinterWorld({ mode, worldRef, onState }: { mode: SceneMo
   useEffect(() => {
     let dead = false;
     const report = (s: EngineState) => { if (!dead) { setState(s); onState(s); } };
-    // WebGPU first; if the device is lost, rebuild on WebGL 2; if that fails too, stay on the CSS fallback.
-    // The 3D layer is a few megabytes of Babylon; on a low-end phone, a metered connection or with
-    // "motion effects" off the CSS backdrop looks the same and costs nothing, so it is not imported.
-    const conn = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
-    const weak = !!conn?.saveData
-      || /(^|-)(2g|slow-2g)$/.test(conn?.effectiveType ?? "")
-      || (navigator.hardwareConcurrency ?? 8) <= 3
-      || (typeof mem === "number" && mem < 4);
-    if (weak || !latest.current.prefs.motion) { report("css"); return; }
+    // The 3D layer is a few megabytes of Babylon. It is not even downloaded when the member picks
+    // "low" quality or turns motion off — only then the CSS backdrop is used. Otherwise the world is
+    // always loaded and *tuned* by `scene.ts` (resolution, particles, effects), so a weak phone still
+    // gets the 3D scene and a strong one runs it at full power. A "data saver" network is an explicit
+    // choice too: it downgrades "normal", but never overrides "max".
+    // WebGPU first; if the device is lost, rebuild on WebGL 2; if that fails too, keep the CSS layer.
+    const conn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
+    const picked = latest.current.prefs.quality ?? "normal";
+    const quality = conn?.saveData && picked === "normal" ? "low" : picked;
+    if (!latest.current.prefs.motion || quality === "low") { report("css"); return; }
 
     const boot = (allowWebGPU: boolean) => {
       const fail = () => {
@@ -35,7 +35,7 @@ export default function WinterWorld({ mode, worldRef, onState }: { mode: SceneMo
         else report("css");
       };
       import("./scene")
-        .then(({ createWorld }) => createWorld(host.current!, fail, allowWebGPU))
+        .then(({ createWorld }) => createWorld(host.current!, fail, { quality, allowWebGPU }))
         .then((w) => {
           if (dead) return w.dispose();
           worldRef.current = w;
@@ -48,7 +48,7 @@ export default function WinterWorld({ mode, worldRef, onState }: { mode: SceneMo
     };
     boot(true);
     return () => { dead = true; worldRef.current?.dispose(); worldRef.current = null; };
-  }, [onState, worldRef, prefs.motion]);
+  }, [onState, worldRef, prefs.motion, prefs.quality]);
 
   useEffect(() => { worldRef.current?.setMode(mode); }, [mode, worldRef]);
   useEffect(() => { worldRef.current?.setPrefs(prefs.motion, prefs.snow); }, [prefs.motion, prefs.snow, worldRef]);

@@ -1,18 +1,24 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
-import { useApp, type Prefs } from "@/components/AppProvider";
+import { useApp, type Prefs, type Quality } from "@/components/AppProvider";
 import Customizer from "@/components/Customizer";
 import InstallButton from "@/components/InstallButton";
 import { fbAuth } from "@/lib/firebase";
 import { RANKS } from "@/lib/members";
 import { enablePush } from "@/lib/notify";
-import { BellRing, Moon, Play, ShieldCheck, Sun } from "lucide-react";
+import { BellRing, Feather, Gauge, Moon, Play, ShieldCheck, Sun, Zap } from "lucide-react";
+
+const QUALITIES: [Quality, string, ReactNode][] = [
+  ["max", "أقصى", <Zap key="max" />],
+  ["normal", "عادي", <Gauge key="normal" />],
+  ["low", "منخفض", <Feather key="low" />],
+];
 
 export default function AccountPage() {
-  const { tr, lang, setLang, member, mode, isStaff, logout, prefs, setPrefs, toast, promptSignIn } = useApp();
+  const { tr, lang, setLang, member, mode, isStaff, logout, prefs, setPrefs, toast, promptSignIn, clearPasswordGate } = useApp();
   const router = useRouter();
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
@@ -37,6 +43,7 @@ export default function AccountPage() {
       await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, cur));
       await updatePassword(user, next);
       setCur(""); setNext("");
+      clearPasswordGate(); // the temporary-password gate is over for good
       toast(tr("تم تغيير كلمة المرور", "Password changed"));
     } catch {
       toast(tr("تعذّر التغيير. تحقق من كلمة المرور الحالية.", "Change failed. Check your current password."));
@@ -96,6 +103,20 @@ export default function AccountPage() {
           <div className="lg-group">
             <button className="lg lg-sm" aria-pressed={prefs.theme === "dark"} onClick={() => setPrefs({ theme: "dark" })}><Moon /> {tr("داكن", "Dark")}</button>
             <button className="lg lg-sm" aria-pressed={prefs.theme === "light"} onClick={() => setPrefs({ theme: "light" })}><Sun /> {tr("فاتح", "Light")}</button>
+          </div>
+        </div>
+        <div className="my-3">
+          <p className="mb-1 font-black">{tr("جودة التشغيل", "Performance quality")}</p>
+          <p className="muted mb-2 text-xs">
+            {tr("تحدد قوة المشهد ثلاثي الأبعاد: أعلى تفاصيل للأجهزة القوية، ووضع خفيف للأجهزة الضعيفة أو باقة البيانات.",
+                "Sets how hard the 3D scene runs: full detail on strong devices, a light mode for weak phones or metered data.")}
+          </p>
+          <div className="lg-group">
+            {QUALITIES.map(([q, label, icon]) => (
+              <button key={q} className="lg lg-sm" aria-pressed={prefs.quality === q} onClick={() => setPrefs({ quality: q })}>
+                {icon} {label}
+              </button>
+            ))}
           </div>
         </div>
         {toggle(tr("الحركة والمؤثرات", "Motion effects"), prefs.motion, (v) => setPrefs({ motion: v }))}
