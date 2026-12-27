@@ -2,7 +2,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
-import { RANKS, type CardStyle, type Member } from "@/lib/members";
+import { OWNER_ID, RANKS, type CardStyle, type Member } from "@/lib/members";
 import { useApp } from "./AppProvider";
 import { Snow } from "./world/WinterWorld";
 
@@ -28,8 +28,10 @@ export function Portrait({ member, transition }: { member: Member; transition?: 
 }
 
 export function CardFace({ member, style, transition }: { member: Member; style: CardStyle; transition?: boolean }) {
-  const { lang, tr } = useApp();
+  const { lang, tr, toast } = useApp();
   const rank = RANKS[member.rank];
+  // the owner's mark: a golden 11 beside his name. It answers once, then the answer is gone.
+  const eleven = () => toast(tr("بعدين تعرف", "You'll know later"));
   return (
     <>
       <div className={`mcard-inner${style.background ? " has-bg" : ""}`}>
@@ -49,7 +51,28 @@ export function CardFace({ member, style, transition }: { member: Member; style:
           <span>{style.emblems.join(" ")}</span>
         </div>
         <div className="mcard-info">
-          <div className="mcard-name" style={{ color: style.nameColor }}>{lang === "ar" ? member.nick : member.nickEn}</div>
+          <div className="mcard-name-row">
+            <span className="mcard-name" style={{ color: style.nameColor }}>{lang === "ar" ? member.nick : member.nickEn}</span>
+            {member.id === OWNER_ID && (
+              <span
+                className="gold-11"
+                role="button"
+                tabIndex={0}
+                aria-label="11"
+                title="11"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); eleven(); }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  eleven();
+                }}
+              >
+                <b>11</b>
+              </span>
+            )}
+          </div>
           <div className="text-xs opacity-75">{lang === "ar" ? member.real : member.realEn} · {member.age} {tr("سنة", "yrs")}</div>
           <div className="mt-1 flex flex-wrap justify-center gap-1">
             <span className="rank" style={{ background: rank.gradient }}>{rank.labelEn}</span>
