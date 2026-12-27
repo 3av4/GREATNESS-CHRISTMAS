@@ -6,8 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { CornerUpLeft, Info, Pencil, Quote, Send, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import {
-  SCREAM_LINES, SPEAK_EVERY, TAP_LADDER, TAP_LIMIT, TAP_WINDOW, WALL_HIT,
-  escapeIdOf, nextMascotLine, quoteOf, writeEscaped,
+  ANGER_LINES, SCREAM_LINES, SPEAK_EVERY, TAP_LADDER, TAP_WINDOW, WALL_HIT,
+  escapeIdOf, freshQuote, nextMascotLine, writeEscaped,
 } from "@/lib/mascot";
 import { DAY_OFFSET_MS, liveDays, stageFor, useChannelStreaks, useStreaks, type Stage } from "@/lib/streak";
 import { roomKeyOf, useRoomCount } from "@/lib/roomStats";
@@ -47,8 +47,10 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
   const [draft, setDraft] = useState(name ?? "");
   const [line, setLine] = useState("");
   const [talking, setTalking] = useState(true);
-  const [boom, setBoom] = useState<null | "grow" | "boom">(null);
   const [dizzy, setDizzy] = useState(false);
+  // pressed one time too many: it loses it, sprints around and drags every streak for five seconds
+  const [mad, setMad] = useState(false);
+  const madRef = useRef(false);
   // a reaction line stays on screen instead of being overwritten by the next idle thought
   const holdUntil = useRef(0);
   const taps = useRef<number[]>([]);
@@ -60,15 +62,15 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
   const { streaks } = useStreaks();
   const { streaks: channelStreaks } = useChannelStreaks();
   const count = useRoomCount(roomKeyOf(kind, id));
-  // its place between every live streak of the group, channels and pairs together
+  // every live streak of the group, channels and pairs together: its rank and the pack it drags
+  const rows = useMemo(() => [
+    ...streaks.map((s) => ({ key: `pair:${s.id}`, days: liveDays(s) })),
+    ...channelStreaks.map((s) => ({ key: `channel:${s.id}`, days: liveDays(s) })),
+  ].filter((r) => r.days > 0).sort((a, b) => b.days - a.days), [streaks, channelStreaks]);
   const rank = useMemo(() => {
-    const rows = [
-      ...streaks.map((s) => ({ key: `pair:${s.id}`, days: liveDays(s) })),
-      ...channelStreaks.map((s) => ({ key: `channel:${s.id}`, days: liveDays(s) })),
-    ].filter((r) => r.days > 0).sort((a, b) => b.days - a.days);
     const at = rows.findIndex((r) => r.key === `${kind}:${id}`);
     return at < 0 ? null : { place: at + 1, total: rows.length };
-  }, [streaks, channelStreaks, kind, id]);
+  }, [rows, kind, id]);
   const [left, setLeft] = useState("--:--:--");
   useEffect(() => {
     if (!open) return;
@@ -107,17 +109,19 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
 
   /* --------------------------------------------------------------- *
    * How it reacts to being touched
-   * A tap is a poke: it complains, then warns, and the sixth poke in a
-   * few seconds makes it swell up and explode. Slamming it into a wall
-   * hurts its head instead. A long press opens the card with the chat
-   * numbers: messages, time left today, and its place between the streaks.
+   * A tap is a poke: the first one makes it complain, and the second one
+   * inside six seconds makes it lose it — it sprints around and drags every
+   * streak with it for five seconds, then it is back to normal. Slamming it
+   * into a wall hurts its head instead. A long press opens the card with the
+   * chat numbers: messages, time left today, and its place between the streaks.
    * --------------------------------------------------------------- */
-  const blowUp = useCallback(() => {
+  const goMad = useCallback(() => {
     setOpen(false);
-    setBoom("grow");
-    say(tr("أنا قلت لك لا تلمسني…", "I told you not to touch me…"), 1700);
-    later(() => { setBoom("boom"); say(tr("بووووووم!", "BOOOOOM!"), 2800); }, 1500);
-    later(() => setBoom(null), 3800);
+    madRef.current = true;
+    setMad(true);
+    const line = ANGER_LINES[Math.floor(Math.random() * ANGER_LINES.length)];
+    say(tr(line.ar, line.en), 5000);
+    later(() => { madRef.current = false; setMad(false); taps.current = []; }, 5000);
   }, [later, say, tr]);
 
   const poke = useCallback(() => {
@@ -125,10 +129,11 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
     const kept = taps.current.filter((t) => now - t < TAP_WINDOW);
     kept.push(now);
     taps.current = kept;
-    if (kept.length >= TAP_LIMIT) { taps.current = []; blowUp(); return; }
-    const line = TAP_LADDER[Math.min(kept.length - 1, TAP_LADDER.length - 1)];
-    say(tr(line.ar, line.en), 4200);
-  }, [blowUp, say, tr]);
+    // first poke: it complains. Second one inside six seconds: it snaps and runs.
+    if (kept.length < 2) { say(tr(TAP_LADDER[0].ar, TAP_LADDER[0].en), 4200); return; }
+    if (madRef.current) return;
+    goMad();
+  }, [goMad, say, tr]);
 
   const hitWall = useCallback(() => {
     say(tr(WALL_HIT.ar, WALL_HIT.en), 4200);
@@ -255,7 +260,8 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       const time = (t - t0) / 1000;
       const b = size;
       const r = state.size / 2;
-      const speed = loose ? 1 : 1.25;
+      const madNow = madRef.current;
+      const speed = loose ? 1 : madNow ? 4.6 : 1.25;
       const pad0 = state.size * 0.3;
 
       // it arrives on every new page instead of just being there: edge → its spot, with a wake
@@ -275,8 +281,8 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       if (!state.drag) {
         // The float itself: two slow waves that never stop, so it is always visibly alive.
         // A loose mascot also wanders across the page instead of parking in one corner.
-        const roamX = loose ? Math.sin(time * 0.12) * geom.roomX * 0.3 : 0;
-        const roamY = loose ? Math.cos(time * 0.085) * geom.roomY * 0.26 : 0;
+        const roamX = loose ? Math.sin(time * 0.12) * geom.roomX * 0.3 : madNow ? Math.sin(time * 3.1) * geom.roomX * 0.45 : 0;
+        const roamY = loose ? Math.cos(time * 0.085) * geom.roomY * 0.26 : madNow ? Math.cos(time * 2.4) * geom.roomY * 0.42 : 0;
         const ax = geom.baseX + roamX + Math.sin(time * 0.62 * speed) * geom.ampX + Math.sin(time * 1.7 * speed) * geom.ampX * 0.12;
         const ay = geom.baseY + roamY + Math.cos(time * 0.48 * speed) * geom.ampY + Math.sin(time * 1.35 * speed) * geom.ampY * 0.12;
         state.vx += (ax - state.x) * 0.006;
@@ -298,7 +304,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       if (state.x > b.w - pad) { state.x = b.w - pad; state.vx = -Math.abs(state.vx) * 0.5; }
       if (state.y < pad) { state.y = pad; state.vy = Math.abs(state.vy) * 0.5; }
       if (state.y > b.h - pad) { state.y = b.h - pad; state.vy = -Math.abs(state.vy) * 0.5; }
-      if (loose) {
+      if (loose || madNow) {
         const dx = state.x - last.x;
         const dy = state.y - last.y;
         if (t - last.t > 105 && (!last.on || dx * dx + dy * dy > 6)) {
@@ -484,7 +490,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
         <span className={`mascot-glow stage-${stage.id}`} />
         <StageArt
           stage={stage}
-          className={`mascot-art ${loose ? "hysteric" : ""} ${boom === "grow" ? "grow" : ""}`}
+          className={`mascot-art ${loose ? "hysteric" : ""} ${mad ? "mad" : ""}`}
           sparks
           alt={label}
           eager
@@ -539,11 +545,12 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
             <p className="muted mt-2 text-xs">{tr("الاسم يُحفظ للجميع ويشوفه كل من في هذا الشات.", "The name is saved for everyone in this chat.")}</p>
             {/* its book: say a quote, or post it into the chat as a real message */}
             <div className="mt-2 flex flex-wrap justify-center gap-2">
-              <button type="button" className="lg lg-sm" onClick={() => say(quoteOf(), 9000)}>
+              {/* what it quotes or sends comes off its list, so the same line is not repeated */}
+              <button type="button" className="lg lg-sm" onClick={() => say(freshQuote(), 9000)}>
                 <Quote /> {tr("اقتبس منه", "Quote it")}
               </button>
               {onPost && (
-                <button type="button" className="lg lg-sm" onClick={() => { onPost(quoteOf()); setOpen(false); }}>
+                <button type="button" className="lg lg-sm" onClick={() => { onPost(freshQuote()); setOpen(false); }}>
                   <Send /> {tr("ابعتها للشات", "Post to chat")}
                 </button>
               )}
@@ -559,14 +566,14 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
           </div>
         </div>
       )}
-      {boom && typeof document !== "undefined" && createPortal(
-        <div className="mascot-boom" data-phase={boom} aria-hidden>
-          <span className="boom-core" />
-          <span className="boom-ring" />
-          {Array.from({ length: 18 }, (_, i) => (
-            <i key={i} className="boom-ember" style={{ ["--i" as string]: i }} />
+      {mad && typeof document !== "undefined" && createPortal(
+        <div className="streak-rush" aria-hidden>
+          {rows.slice(0, 10).map((r, i) => (
+            <span key={r.key} className="rush-item" style={{ ["--i" as string]: i }}>
+              <StageArt stage={stageFor(r.days)} className="rush-art" />
+              <b>{r.days}</b>
+            </span>
           ))}
-          {boom === "boom" && <span className="boom-text">{tr("بووووووم", "BOOM")}</span>}
         </div>,
         document.body,
       )}
