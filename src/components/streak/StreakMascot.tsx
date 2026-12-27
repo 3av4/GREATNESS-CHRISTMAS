@@ -1,10 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { CornerUpLeft, Pencil, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
-import { SPEAK_EVERY, nextMascotLine, writeEscaped } from "@/lib/mascot";
+import { SPEAK_EVERY, escapeIdOf, nextMascotLine, writeEscaped } from "@/lib/mascot";
 import { stageFor, type Stage } from "@/lib/streak";
 import StageArt from "./StageArt";
 
@@ -28,9 +28,11 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 export default function StreakMascot({ id, kind, title, days, name, href, onRename, loose = false }: Props) {
   const { tr, lang, member, toast } = useApp();
   const router = useRouter();
+  const path = usePathname();
   const stage: Stage = stageFor(days);
   const layer = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  const crumbs = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name ?? "");
@@ -39,7 +41,13 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
 
   const label = name?.trim() || (lang === "ar" ? stage.ar : stage.en);
   const ar = lang === "ar";
-  const escapeId = `${kind}:${id}`;
+  const escapeId = escapeIdOf(kind, id);
+  const glow = useRef(stage.glow);
+  useEffect(() => { glow.current = stage.glow; }, [stage.glow]);
+  // set on every page change: the escaped mascot dashes in from the edge of the new page, so moving
+  // between pages is something you can actually watch
+  const hop = useRef(false);
+  useEffect(() => { if (loose) hop.current = true; }, [path, loose]);
 
   /* --------------------------------------------------------------- *
    * Where it lives
@@ -56,7 +64,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
   const escape = useCallback(() => {
     setOpen(false);
     writeEscaped(escapeId);
-    toast(tr(`${label} هرب من الشات… لاقيه في الصفحات`, `${label} ran away… find it across the pages`));
+    toast(tr(`${label} هرب من الشات… شوف أثره وراه في الصفحات`, `${label} ran away… follow its trail across the pages`));
   }, [escapeId, label, toast, tr]);
 
   const home = useRef(goHome);
@@ -146,10 +154,29 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       const b = size;
       const r = state.size / 2;
       const speed = loose ? 1 : 1.25;
+      const pad0 = state.size * 0.3;
+
+      // it arrives on every new page instead of just being there: edge → its spot, with a wake
+      if (loose && hop.current) {
+        hop.current = false;
+        const fromLeft = Math.random() < 0.5;
+        state.x = fromLeft ? pad0 : Math.max(pad0, b.w - pad0);
+        state.y = clamp(geom.baseY + (Math.random() - 0.5) * geom.roomY * 0.55, pad0, Math.max(pad0, b.h - pad0));
+        state.vx = 0;
+        state.vy = 0;
+        for (let i = 0; i < 10; i++) {
+          crumb(state.x + (Math.random() - 0.5) * 30, state.y + state.size * 0.2 + (Math.random() - 0.5) * 30);
+        }
+        last = { x: state.x, y: state.y, t, on: true };
+      }
+
       if (!state.drag) {
         // The float itself: two slow waves that never stop, so it is always visibly alive.
-        const ax = geom.baseX + Math.sin(time * 0.62 * speed) * geom.ampX + Math.sin(time * 1.7 * speed) * geom.ampX * 0.12;
-        const ay = geom.baseY + Math.cos(time * 0.48 * speed) * geom.ampY + Math.sin(time * 1.35 * speed) * geom.ampY * 0.12;
+        // A loose mascot also wanders across the page instead of parking in one corner.
+        const roamX = loose ? Math.sin(time * 0.12) * geom.roomX * 0.3 : 0;
+        const roamY = loose ? Math.cos(time * 0.085) * geom.roomY * 0.26 : 0;
+        const ax = geom.baseX + roamX + Math.sin(time * 0.62 * speed) * geom.ampX + Math.sin(time * 1.7 * speed) * geom.ampX * 0.12;
+        const ay = geom.baseY + roamY + Math.cos(time * 0.48 * speed) * geom.ampY + Math.sin(time * 1.35 * speed) * geom.ampY * 0.12;
         state.vx += (ax - state.x) * 0.006;
         state.vy += (ay - state.y) * 0.006;
         if (pointer.active) {
@@ -169,6 +196,15 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       if (state.x > b.w - pad) { state.x = b.w - pad; state.vx = -Math.abs(state.vx) * 0.5; }
       if (state.y < pad) { state.y = pad; state.vy = Math.abs(state.vy) * 0.5; }
       if (state.y > b.h - pad) { state.y = b.h - pad; state.vy = -Math.abs(state.vy) * 0.5; }
+      if (loose) {
+        const dx = state.x - last.x;
+        const dy = state.y - last.y;
+        if (t - last.t > 105 && (!last.on || dx * dx + dy * dy > 6)) {
+          // dropped a little behind the body, so the trail reads as a path and not as a dot
+          crumb(state.x - dx * 0.4, state.y + state.size * 0.24 - dy * 0.4);
+          last = { x: state.x, y: state.y, t, on: true };
+        }
+      }
       const tilt = Math.sin(time * 1.05 * speed) * 3.5;
       const breathe = 1 + Math.sin(time * 2.0 * speed) * 0.02;
       el.style.transform = `translate3d(${(state.x - r).toFixed(2)}px, ${(state.y - r).toFixed(2)}px, 0) rotate(${tilt.toFixed(2)}deg) scale(${breathe.toFixed(3)})`;
@@ -181,6 +217,30 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
       pointer.y = e.clientY - r.top;
       pointer.active = true;
     };
+    /* --------------------------------------------------------------- *
+     * The trail
+     * A crumb is dropped behind it whenever it actually moves: a dash between pages leaves a long
+     * sparkling wake, the slow roam leaves a dotted one, and dragging it paints the path by hand.
+     * Crumb nodes are created and removed outside React so the 60 fps loop never re-renders.
+     * --------------------------------------------------------------- */
+    const trail = crumbs.current;
+    let last = { x: 0, y: 0, t: 0, on: false };
+    const crumb = (x: number, y: number) => {
+      if (!trail) return;
+      if (trail.childElementCount > 26) trail.firstElementChild?.remove();
+      const dot = 7 + Math.random() * 7;
+      const node = document.createElement("i");
+      node.className = "mascot-crumb";
+      node.style.left = `${x.toFixed(1)}px`;
+      node.style.top = `${y.toFixed(1)}px`;
+      node.style.width = `${dot.toFixed(1)}px`;
+      node.style.height = `${dot.toFixed(1)}px`;
+      node.style.margin = `${(-dot / 2).toFixed(1)}px 0 0 ${(-dot / 2).toFixed(1)}px`;
+      node.style.setProperty("--crumb", glow.current);
+      trail.appendChild(node);
+      node.addEventListener("animationend", () => node.remove(), { once: true });
+    };
+
     const onDown = (e: PointerEvent) => {
       const node = body.current;
       if (!node) return;
@@ -285,6 +345,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
 
   return (
     <div className={`mascot-layer ${loose ? "loose" : ""}`} ref={layer}>
+      {loose && <div className="mascot-crumbs" ref={crumbs} aria-hidden />}
       <div
         className="mascot"
         ref={body}
@@ -293,6 +354,11 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
         aria-label={label}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") toggle(); }}
       >
+        {loose && !open && (
+          <span className="mascot-tag" style={{ borderColor: stage.glow }}>
+            <CornerUpLeft size={11} /> {tr(`هرب من ${title}`, `Escaped from ${title}`)}
+          </span>
+        )}
         <span className={`mascot-glow stage-${stage.id}`} />
         <StageArt stage={stage} className="mascot-art" sparks alt={label} eager />
         {talking && !open && line && (
@@ -325,7 +391,10 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
             )}
             <p className="muted mt-2 text-xs">{tr("الاسم يُحفظ للجميع ويشوفه كل من في هذا الشات.", "The name is saved for everyone in this chat.")}</p>
             {loose ? (
-              <button type="button" className="lg lg-primary mt-3 w-full" onClick={goHome}><CornerUpLeft /> {tr("رجّعه لشاته", "Take it home")}</button>
+              <>
+                <p className="muted mt-2 text-xs">{tr("هرب من شاته وضايل يتنقّل بين الصفحات — الأثر اللي وراه يبيّن وين مرق.", "It left its chat and roams every page — the trail behind it shows where it went.")}</p>
+                <button type="button" className="lg lg-primary mt-3 w-full" onClick={goHome}><CornerUpLeft /> {tr("رجّعه لشاته", "Take it home")}</button>
+              </>
             ) : (
               <p className="muted mt-2 text-[.68rem]">{tr("اسحبه برّا الشات وهو يهرب لحاله.", "Drag it out of the chat and it slips away.")}</p>
             )}

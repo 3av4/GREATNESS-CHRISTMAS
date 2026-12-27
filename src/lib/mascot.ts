@@ -10,6 +10,28 @@ import type { Stage } from "./streak";
 const KEY = "gr_mascot_escaped";
 const EVENT = "gr-mascot";
 
+export type EscapedKind = "pair" | "channel";
+export type EscapedRef = { kind: EscapedKind; id: string };
+
+/** `pair:<pairKey>` or `channel:<channelId>` — one place builds the key, one place reads it. */
+export const escapeIdOf = (kind: EscapedKind, id: string) => `${kind}:${id}`;
+
+/**
+ * Read the escaped key. It used to be parsed by comparing the prefix with `"c"`, which never
+ * matched `"channel"`, so an escaped **channel** mascot was looked up as a pair, found nothing and
+ * vanished. Parsing lives here now, and anything it cannot understand still resolves to *something*
+ * instead of `null`, because a mascot that disappears is worse than one with a plain title.
+ */
+export function parseEscaped(raw: string | null): EscapedRef | null {
+  if (!raw) return null;
+  const i = raw.indexOf(":");
+  if (i < 0) return { kind: "pair", id: raw };
+  const prefix = raw.slice(0, i);
+  const id = raw.slice(i + 1);
+  if (!id) return null;
+  return { kind: prefix === "channel" || prefix === "c" ? "channel" : "pair", id };
+}
+
 export function readEscaped(): string | null {
   try { return localStorage.getItem(KEY); } catch { return null; }
 }
