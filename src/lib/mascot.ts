@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Stage } from "./streak";
+import { ALL_QUOTES, STORY_BEATS } from "./mascotKnowledge";
 
 /* ------------------------------------------------------------------ *
  * Escaped mascot state
@@ -168,6 +169,38 @@ export function mascotLine(stage: Stage, turn: number, partner: string, ar: bool
  * ------------------------------------------------------------------ */
 const said: string[] = [];
 
+/* ------------------------------------------------------------------ *
+ * The knowledge base in use
+ * One in three lines is now one of the owner's quotes, and one in twelve
+ * is a beat from the two chapters, so the mascot really quotes its book.
+ * ------------------------------------------------------------------ */
+export function quoteOf(seed = Math.random()): string {
+  return ALL_QUOTES[Math.floor(Math.abs(seed) * ALL_QUOTES.length) % ALL_QUOTES.length];
+}
+
+export function storyOf(seed = Math.random()): string {
+  return STORY_BEATS[Math.floor(Math.abs(seed) * STORY_BEATS.length) % STORY_BEATS.length];
+}
+
+/** What it screams while it is escaped and spinning: exactly the two lines the owner asked for. */
+export const SCREAM_LINES: Line[] = [
+  { ar: "طالبك فزعة لا ترجعني", en: "I'm begging you — don't send me back" },
+  { ar: "والله كاره شات داك", en: "I swear I hate that chat" },
+];
+
+/** The taps warning ladder — the first and last lines are the owner's own words. */
+export const TAP_LADDER: Line[] = [
+  { ar: "خلاص لا عاد تلمسني", en: "Enough — don't touch me again" },
+  { ar: "قلت خلاص… لا تلمسني", en: "I said enough… don't touch me" },
+  { ar: "آخر تحذير، أنا أحذرك", en: "Last warning, I'm warning you" },
+  { ar: "لا لا لا… أنا بحذر فيك", en: "No no no… I'm warning you" },
+  { ar: "أنا رح أنفجر، والله رح أنفجر", en: "I'm going to blow up, I swear" },
+];
+export const WALL_HIT: Line = { ar: "احح لك راسي", en: "Ouch — my head!" };
+/** how many taps inside the window before it blows up */
+export const TAP_LIMIT = 6;
+export const TAP_WINDOW = 6000;
+
 export function nextMascotLine(stage: Stage, partner: string, ar: boolean, first = false): string {
   const say = (l: Line) => (ar ? l.ar : l.en).replace("{p}", partner);
   // the opening line always describes the stage, so the first thing it says makes sense
@@ -177,6 +210,23 @@ export function nextMascotLine(stage: Stage, partner: string, ar: boolean, first
     return say(line);
   }
   const lastWasStage = said.length > 0 && STATUS[stage.id].some((l) => say(l) === said[said.length - 1]);
+  // the book: ~30% of the lines come from the owner's quotes, ~9% from the two chapters
+  const book = Math.random();
+  if (book < 0.3) {
+    const text = quoteOf();
+    if (!said.includes(text)) {
+      said.push(text);
+      if (said.length > 10) said.shift();
+      return text;
+    }
+  } else if (book < 0.39) {
+    const text = storyOf();
+    if (!said.includes(text)) {
+      said.push(text);
+      if (said.length > 10) said.shift();
+      return text;
+    }
+  }
   for (let i = 0; i < 16; i++) {
     // roughly one in five is a stage line, and never twice in a row
     const stagePool = !lastWasStage && Math.random() < 0.22;

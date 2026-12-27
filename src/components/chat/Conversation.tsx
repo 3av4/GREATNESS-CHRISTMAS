@@ -9,10 +9,12 @@ import { MEMBERS, memberById, type Member } from "@/lib/members";
 import { notify } from "@/lib/notify";
 import { MAX_STICKER_CHARS, STICKER_MAX_PX, isStickerImage, useStickers } from "@/lib/stickers";
 import { useEscapedPair } from "@/lib/mascot";
+import { useWall } from "@/lib/wall";
+import { bumpRoom, roomKeyOf } from "@/lib/roomStats";
 import { bumpMessages, liveDays, pairKeyOf, renameChannel, renamePair, touchChannelStreak, touchGroupStreak, touchPairStreak, useChannelStreaks, useStreaks } from "@/lib/streak";
 import StreakMascot from "@/components/streak/StreakMascot";
 import { useApp } from "@/components/AppProvider";
-import { Check, CheckCheck, Flame, ImagePlus, Lock, Menu, Pencil, Pin, PinOff, Reply, Search, Send, Smile, Sticker, Trash2, VolumeX, X } from "lucide-react";
+import { Check, CheckCheck, Flame, ImagePlus, Lock, Menu, Pencil, Pin, PinOff, Reply, Search, Send, Smile, Snowflake, Sticker, Trash2, VolumeX, X } from "lucide-react";
 
 export type Message = {
   id: string; uid: string; memberId?: string; name: string; text?: string; image?: string; sticker?: string;
@@ -55,6 +57,9 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
   const { streaks } = useStreaks();
   const { streaks: channelStreaks } = useChannelStreaks();
   const escaped = useEscapedPair();
+  // the mascot's permanent tablets: a public channel keeps its own wall, DMs keep none
+  const wall = useWall(room.kind === "channel" ? room.id : null, !!member);
+  const counterKey = roomKeyOf(room.kind === "channel" ? "channel" : "pair", room.kind === "channel" ? room.id : room.pair);
   const dmPairKey = room.kind === "dm" && member ? pairKeyOf(member.id, room.other.id) : null;
   const dmStreak = dmPairKey ? streaks.find((s) => s.id === dmPairKey) : undefined;
   const dmDays = liveDays(dmStreak);
@@ -191,7 +196,9 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
   };
 
   const send = async (extra: Partial<Message> = {}) => {
-    const body = text.trim();
+    // `extra.text` lets the mascot quote its book into the chat without touching the composer
+    const direct = (extra.text ?? "").trim();
+    const body = direct || text.trim();
     if (!body && !extra.image && !extra.sticker) return;
     if (mode === "offline") return toast(tr("وضع القراءة فقط.", "Read-only mode."));
     if (!editing && !spamCheck()) return;
@@ -212,6 +219,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
         if (!extra.image && !extra.sticker) setText("");
         setReply(null); setPanel(null);
         await set(target, msg);
+        bumpRoom(counterKey);
         remove(ref(fbDb(), `${typingPath}/${u.uid}`)).catch(() => {});
         lastTyping.current = 0;
         if (member) {
@@ -349,6 +357,16 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
           <Pin size={12} strokeWidth={2.4} className="ic-inline" />({pinned.length}) {pinned[pinned.length - 1].name}: {previewOf(pinned[pinned.length - 1])}
         </button>
       )}
+      {room.kind === "channel" && wall.items.length > 0 && search === null && (
+        <div className="wall-strip" aria-label={tr("رسائل الستريك الدائمة", "The mascot's permanent messages")}>
+          {wall.items.map((w) => (
+            <article key={w.id} className="wall-card" title={w.text}>
+              <b><Snowflake size={11} strokeWidth={2.6} /> {tr("الستريك · دائم", "The streak · permanent")}</b>
+              <p>{w.text}</p>
+            </article>
+          ))}
+        </div>
+      )}
       <div className="messages" ref={list} onScroll={onScroll}>
         {error && <p className="error m-auto">{tr("لا يمكن قراءة هذه المحادثة حاليًا.", "This conversation can't be read right now.")}</p>}
         {!error && data === undefined && <p className="muted m-auto">{tr("جارٍ التحميل…", "Loading…")}</p>}
@@ -472,12 +490,12 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
       {room.kind === "dm" && member && dmPairKey && dmStreak && (
         escaped === `pair:${dmPairKey}`
           ? <div className="muted px-3 py-1 text-center text-xs">{tr(`هرب… لاقيه في الصفحات ورجّعه لشاته.`, `${dmStreak.name ?? "It"} escaped… find it on the pages and bring it back.`)}</div>
-          : <StreakMascot key={dmPairKey} id={dmPairKey} kind="pair" title={room.other.nick} days={dmDays} name={dmStreak.name} href={`/chat?dm=${room.other.id}`} onRename={(n) => renamePair(dmPairKey, n, member.id)} />
+          : <StreakMascot key={dmPairKey} id={dmPairKey} kind="pair" title={room.other.nick} days={dmDays} name={dmStreak.name} href={`/chat?dm=${room.other.id}`} onRename={(n) => renamePair(dmPairKey, n, member.id)} onPost={(t) => send({ text: `«${t}» — ${tr("الستريك", "the streak")}` })} />
       )}
       {room.kind === "channel" && member && chStreak && (
         escaped === `channel:${room.id}`
           ? <div className="muted px-3 py-1 text-center text-xs">{tr(`هرب… لاقيه في الصفحات ورجّعه لشاته.`, `${chStreak.name ?? "It"} escaped… find it on the pages and bring it back.`)}</div>
-          : <StreakMascot key={`c-${room.id}`} id={room.id} kind="channel" title={room.title} days={chDays} name={chStreak.name} href={`/chat?c=${room.id}`} onRename={(n) => renameChannel(room.id, n, member.id)} />
+          : <StreakMascot key={`c-${room.id}`} id={room.id} kind="channel" title={room.title} days={chDays} name={chStreak.name} href={`/chat?c=${room.id}`} onRename={(n) => renameChannel(room.id, n, member.id)} onPost={(t) => send({ text: `«${t}» — ${tr("الستريك", "the streak")}` })} />
       )}
     </div>
   );

@@ -258,6 +258,22 @@
         }
       }
     },
+    "wall": {
+      ".read": true,
+      "$room": {
+        ".write": "auth != null && auth.token.email != null",
+        "$entry": {
+          ".validate": "newData.hasChildren(['text','at']) && newData.child('text').isString() && newData.child('text').val().length <= 300 && newData.child('at').isNumber()"
+        }
+      }
+    },
+    "roomCounts": {
+      ".read": true,
+      "$r": {
+        ".write": "auth != null && auth.token.email != null",
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && (!data.exists() || newData.val() <= data.val() + 6)"
+      }
+    },
     "announcements": {
       ".read": true,
       "$id": {
