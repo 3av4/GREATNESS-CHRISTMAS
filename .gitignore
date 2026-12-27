@@ -23,3 +23,7 @@ next-env.d.ts
 
 # vercel
 .vercel
+
+# python helpers
+__pycache__/
+*.pyc

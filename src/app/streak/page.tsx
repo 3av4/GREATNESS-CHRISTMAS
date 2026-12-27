@@ -6,7 +6,7 @@ import { Flame, Hash, MessagesSquare, Trophy, Users } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { useChannels } from "@/lib/channels";
 import { MEMBERS, memberById } from "@/lib/members";
-import { STAGES, nextStageFor, partnerOf, stageFor, useChannelStreaks, useGroupStreak, useMessageCounts, useStreaks } from "@/lib/streak";
+import { STAGES, liveDays, nextStageFor, partnerOf, stageFor, useChannelStreaks, useGroupStreak, useMessageCounts, useStreaks } from "@/lib/streak";
 import RankBadge from "@/components/streak/RankBadge";
 import StageArt from "@/components/streak/StageArt";
 
@@ -60,6 +60,7 @@ export default function RankPage() {
   const { streaks: channelStreaks } = useChannelStreaks();
   const channels = useChannels();
   const group = useGroupStreak();
+  const groupDays = liveDays({ days: group.days, lastDay: group.lastDay });
   const { counts } = useMessageCounts();
   const grown = useGrown();
 
@@ -72,14 +73,20 @@ export default function RankPage() {
     return m ? (lang === "ar" ? m.real : m.realEn) : "";
   };
 
-  const mine = member ? streaks.filter((s) => s.a === member.id || s.b === member.id) : [];
-  const top = [...streaks].sort((a, b) => (b.days ?? 0) - (a.days ?? 0)).slice(0, 6);
-  const topDays = Math.max(1, top[0]?.days ?? 0);
+  const mine = (member ? streaks.filter((s) => s.a === member.id || s.b === member.id) : [])
+    .map((s) => ({ ...s, live: liveDays(s) }))
+    .sort((a, b) => b.live - a.live);
+  const top = streaks
+    .map((s) => ({ ...s, live: liveDays(s) }))
+    .filter((s) => s.live > 0)
+    .sort((a, b) => b.live - a.live || a.id.localeCompare(b.id))
+    .slice(0, 6);
+  const topDays = Math.max(1, top[0]?.live ?? 0);
   const topMsg = MEMBERS.map((m) => ({ m, n: counts[m.id] ?? 0 })).sort((a, b) => b.n - a.n).slice(0, 8);
   const bestMsg = Math.max(1, topMsg[0]?.n ?? 0);
   const myChannels = channelStreaks
-    .map((c) => ({ ...c, ch: channels.find((x) => x.id === c.id) }))
-    .sort((a, b) => (b.days ?? 0) - (a.days ?? 0));
+    .map((c) => ({ ...c, live: liveDays(c), ch: channels.find((x) => x.id === c.id) }))
+    .sort((a, b) => b.live - a.live);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -117,7 +124,7 @@ export default function RankPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           {mine.map((s) => {
             const partner = partnerOf(s, member!.id);
-            const days = s.days ?? 0;
+            const days = s.live;
             const stage = stageFor(days);
             const next = nextStageFor(days);
             const pct = next ? Math.min(100, Math.round(((days - stage.days) / (next.days - stage.days)) * 100)) : 100;
@@ -152,20 +159,21 @@ export default function RankPage() {
         {!top.length && <div className="glass panel muted text-center text-sm">{tr("لا أرقام بعد.", "No numbers yet.")}</div>}
         <div className="grid gap-3 md:grid-cols-2">
           {top.map((s, i) => {
-            const stage = stageFor(s.days ?? 0);
-            const pct = Math.max(3, Math.round(((s.days ?? 0) / topDays) * 100));
+            const stage = stageFor(s.live);
+            const pct = Math.max(3, Math.round((s.live / topDays) * 100));
+            const place = s.live > 0 && i < 3 ? i + 1 : 0;
             return (
               <article
                 key={s.id}
                 className="top-pair"
-                data-rank={i + 1}
+                data-rank={place || undefined}
                 style={{ "--glow": stage.glow } as React.CSSProperties}
               >
                 <div className="tp-top">
-                  <span className="pair-rank" data-top={i + 1}>{i + 1}</span>
+                  <span className="pair-rank" data-top={place || undefined}>{i + 1}</span>
                   <span className="tp-stage"><StageArt stage={stage} /></span>
-                  <span className="tp-days"><b className="chrome-text">{s.days ?? 0}</b><span>{tr("يوم", "days")}</span></span>
-                  {i === 0 && <RankBadge place={1} label={tr("الأول", "#1")} compact />}
+                  <span className="tp-days"><b className="chrome-text">{s.live}</b><span>{tr("يوم", "days")}</span></span>
+                  {place === 1 && <RankBadge place={1} label={tr("الأول", "#1")} compact />}
                 </div>
                 <div className="tp-people">
                   <PairPerson id={s.a} nick={nick(s.a)} real={real(s.a)} />
@@ -186,7 +194,7 @@ export default function RankPage() {
         {!myChannels.length && <div className="glass panel muted text-center text-sm">{tr("القنوات ما عندها ستريك بعد — رسالتين من عضوين وشعلّتها بتضوي.", "No channel streak yet — two members, two messages, and it lights up.")}</div>}
         <div className="grid gap-3 sm:grid-cols-2">
           {myChannels.map((c) => {
-            const stage = stageFor(c.days ?? 0);
+            const stage = stageFor(c.live);
             return (
               <Link key={c.id} href={`/chat?c=${c.id}`} className="streak-card channel">
                 <StageArt stage={stage} className="art" />
@@ -194,7 +202,7 @@ export default function RankPage() {
                   <div className="truncate font-black"># {lang === "ar" ? c.ch?.name ?? c.id : c.ch?.nameEn || c.ch?.name || c.id}</div>
                   <div className="muted text-[.7rem]">{lang === "ar" ? stage.ar : stage.en}{c.name ? ` · ${c.name}` : ""}</div>
                 </div>
-                <div className="days"><b className="chrome-text">{c.days ?? 0}</b><span>{tr("يوم", "d")}</span></div>
+                <div className="days"><b className="chrome-text">{c.live}</b><span>{tr("يوم", "d")}</span></div>
               </Link>
             );
           })}
@@ -207,7 +215,7 @@ export default function RankPage() {
           <h3 className="mb-1 flex items-center gap-2 font-black"><Users size={16} strokeWidth={2.4} /> {tr("ستريك المجموعة", "Group Streak")}</h3>
           <div className="muted mb-3 text-xs">{tr("أطول سلسلة أيام فيها نشاط في القنوات", "Longest run of active days in the channels")}</div>
           <div className="tier-big">
-            <b className="num chrome-text">{group.days}</b>
+            <b className="num chrome-text">{groupDays}</b>
             <div>
               <div className="font-black">{tr("الأيام الحالية", "Current days")}</div>
               <div className="muted text-xs">{tr("أفضل رقم", "Best")}: {group.best}</div>
@@ -223,7 +231,7 @@ export default function RankPage() {
           <div className="muted mb-3 text-xs">{tr("عدد الرسائل المرسلة من كل عضو", "Messages sent by each member")}</div>
           <div className="board-list">
             {topMsg.map(({ m, n }, i) => (
-              <MessageRow key={m.id} m={m} n={n} i={i} best={bestMsg} grown={grown} lang={lang} label={tr("الأكثر رسائل", "Most messages")} />
+              <MessageRow key={m.id} m={m} n={n} i={i} best={bestMsg} grown={grown} lang={lang} label={tr("الأكثر رسائل", "Most messages")} place={n > 0 && i < 3 ? i + 1 : 0} />
             ))}
           </div>
         </div>
@@ -237,17 +245,17 @@ export default function RankPage() {
   );
 }
 
-function MessageRow({ m, n, i, best, grown, lang, label }: { m: (typeof MEMBERS)[number]; n: number; i: number; best: number; grown: boolean; lang: string; label: string }) {
+function MessageRow({ m, n, i, best, grown, lang, label, place }: { m: (typeof MEMBERS)[number]; n: number; i: number; best: number; grown: boolean; lang: string; label: string; place: number }) {
   const value = useCountUp(n);
   const pct = Math.max(2, Math.round((n / best) * 100));
   return (
-    <div className="board-row" data-top={i + 1} style={{ animationDelay: `${i * 70}ms` }}>
-      <span className="medal" data-top={i + 1}>{i + 1}</span>
+    <div className="board-row" data-top={place || undefined} style={{ animationDelay: `${i * 70}ms` }}>
+      <span className="medal" data-top={place || undefined}>{i + 1}</span>
       <Avatar id={m.id} size={40} />
       <span className="board-who">
         <span className="bw-line">
           <b style={{ color: m.style.nameColor }}>{lang === "ar" ? m.nick : m.nickEn}</b>
-          {i === 0 && <RankBadge place={1} label={label} compact />}
+          {place === 1 && <RankBadge place={1} label={label} compact />}
         </span>
         <em>{lang === "ar" ? m.real : m.realEn}</em>
       </span>

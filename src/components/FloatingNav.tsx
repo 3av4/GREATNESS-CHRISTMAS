@@ -73,7 +73,7 @@ export default function FloatingNav() {
   return (
     <>
       <div className="corner-tools">
-        <button className="lg lg-round relative" onClick={() => { setOpen(!open); if (open) markNoticesRead(); }} aria-label={tr("الإشعارات", "Notifications")}>
+        <button className="lg lg-round relative" onClick={() => { const next = !open; setOpen(next); if (next) markNoticesRead(); }} aria-label={tr("الإشعارات", "Notifications")}>
           <I d={ICONS.bell} />
           {unread > 0 && <span className="badge-count">{unread}</span>}
         </button>

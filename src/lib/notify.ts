@@ -11,7 +11,7 @@ export type NoticeType = "chat" | "dm" | "mention" | "reply" | "reaction" | "new
  * Any signed-in member may notify a specific *other* member (that is how a chat message reaches the
  * recipient's bell and phone); only the super admin may broadcast to everyone.
  */
-export async function notify(targets: string[] | "all", type: NoticeType, title: string, body: string, url: string) {
+export async function notify(targets: string[] | "all", type: NoticeType, title: string, body: string, url: string, opts: { push?: boolean } = {}) {
   const user = fbAuth().currentUser;
   if (!user || user.isAnonymous) return;
   const me = memberByEmail(user.email);
@@ -25,6 +25,9 @@ export async function notify(targets: string[] | "all", type: NoticeType, title:
     ? [push(ref(db, "announcements"), payload)]
     : list.map((t) => push(ref(db, `notifications/${t}`), payload));
   await Promise.all(writes).catch(() => {});
+  // a busy public channel used to ring every phone once per message; those notices stay in the
+  // bell and only the personal ones (dm / mention / reply / reaction) reach the phone.
+  if (opts.push === false) return;
   try {
     const idToken = await user.getIdToken();
     await fetch("/api/push/send", {
@@ -36,6 +39,43 @@ export async function notify(targets: string[] | "all", type: NoticeType, title:
 }
 
 const b64 = (s: string) => Uint8Array.from(atob((s + "=".repeat((4 - (s.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+/**
+ * The push server keeps its own copy of the notification categories; toggling them in Settings
+ * used to change only the bell, so a muted category kept ringing on the phone. This syncs the
+ * saved subscription (when there is one) with the current preferences.
+ */
+export async function syncPushPrefs(prefs: Record<string, boolean>) {
+  try {
+    if (!("serviceWorker" in navigator) || typeof Notification === "undefined") return;
+    if (Notification.permission !== "granted") return;
+    const user = fbAuth().currentUser;
+    if (!user || user.isAnonymous) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return;
+    await fetch("/api/push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: await user.getIdToken(), subscription: sub.toJSON(), prefs }),
+    });
+  } catch { /* push is optional */ }
+}
+
+/** Unsubscribes this browser and tells the server to forget the endpoint (token required). */
+export async function disablePush() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  const user = fbAuth().currentUser;
+  const idToken = await user?.getIdToken().catch(() => null);
+  await fetch("/api/push", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ endpoint: sub.endpoint, idToken }),
+  }).catch(() => {});
+  await sub.unsubscribe();
+}
 
 export async function enablePush(prefs: Record<string, boolean>) {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) throw new Error("unsupported");

@@ -15,12 +15,14 @@ const ramp = (a: number, b: number, t: number) => { const x = clamp((t - a) / (b
 export default function Intro({ engine, worldRef, onDone }: { engine: EngineState; worldRef: MutableRefObject<World | null>; onDone: () => void }) {
   const { tr, prefs, setPrefs } = useApp();
   const [t, setT] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
   const [fast, setFast] = useState(false);
   const [soundBlocked, setSoundBlocked] = useState(false);
+  // "Skip" is offered after the first two seconds, no matter how long the 3D engine takes to wake
+  const [canSkip, setCanSkip] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setCanSkip(true), 2000); return () => clearTimeout(t); }, []);
   const audio = useRef<ArcticAudio | null>(null);
   const live = useRef({ engine, fast, motion: prefs.motion, done: onDone });
-  live.current = { engine, fast, motion: prefs.motion, done: onDone };
+  useEffect(() => { live.current = { engine, fast, motion: prefs.motion, done: onDone }; });
 
   useEffect(() => {
     try {
@@ -53,7 +55,6 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
         for (const [at, name] of cues) if (before < at && clock >= at) audio.current?.cue(name);
         worldRef.current?.setIntroTime(clock);
         setT(clock);
-        setElapsed(wall);
         setSoundBlocked(!!audio.current?.blocked());
         if (clock >= DURATION || wall > 40) return s.done();
       }
@@ -111,7 +112,7 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
         </button>
         {soundBlocked && prefs.sound && <span className="muted text-xs">{tr("المس لتشغيل الصوت", "Tap for sound")}</span>}
         <span className="flex-1" />
-        {elapsed >= 10 && (
+        {canSkip && (
           <button className="lg fade-in" onClick={() => setFast(true)} disabled={fast}>
             {tr("تخطّي", "Skip")} <FastForward />
           </button>

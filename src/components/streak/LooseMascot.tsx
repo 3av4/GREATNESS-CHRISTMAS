@@ -1,5 +1,4 @@
 "use client";
-import { useMemo } from "react";
 import { useApp } from "@/components/AppProvider";
 import { useChannels } from "@/lib/channels";
 import { memberById } from "@/lib/members";
@@ -18,12 +17,13 @@ export default function LooseMascot() {
   const { streaks: channelStreaks } = useChannelStreaks();
   const channels = useChannels();
 
-  const parsed = useMemo(() => {
+  // cheap enough to compute on every render, and the compiler keeps the memo either way
+  const parsed = (() => {
     if (!escaped) return null;
     const i = escaped.indexOf(":");
     if (i < 0) return { kind: "pair" as const, id: escaped };
     return { kind: escaped.slice(0, i) === "c" ? ("channel" as const) : ("pair" as const), id: escaped.slice(i + 1) };
-  }, [escaped]);
+  })();
 
   if (!parsed || !member || mode !== "member") return null;
 

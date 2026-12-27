@@ -9,7 +9,7 @@ import { MEMBERS, memberById, type Member } from "@/lib/members";
 import { notify } from "@/lib/notify";
 import { MAX_STICKER_CHARS, STICKER_MAX_PX, isStickerImage, useStickers } from "@/lib/stickers";
 import { useEscapedPair } from "@/lib/mascot";
-import { bumpMessages, pairKeyOf, renameChannel, renamePair, touchChannelStreak, touchGroupStreak, touchPairStreak, useChannelStreaks, useStreaks } from "@/lib/streak";
+import { bumpMessages, liveDays, pairKeyOf, renameChannel, renamePair, touchChannelStreak, touchGroupStreak, touchPairStreak, useChannelStreaks, useStreaks } from "@/lib/streak";
 import StreakMascot from "@/components/streak/StreakMascot";
 import { useApp } from "@/components/AppProvider";
 import { Check, CheckCheck, Flame, ImagePlus, Lock, Menu, Pencil, Pin, PinOff, Reply, Search, Send, Smile, Sticker, Trash2, VolumeX, X } from "lucide-react";
@@ -50,16 +50,16 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
   const { data, error } = useValue<Record<string, Omit<Message, "id">>>(ready ? msgPath : null, limit);
   const { data: typing } = useValue<Record<string, { name: string; at: number }>>(ready ? typingPath : null);
   const { data: reads } = useValue<Record<string, number | { name: string; at: number }>>(ready ? readsPath : null);
-  const { data: mutes } = useValue<Record<string, unknown>>(user ? "mutes" : null);
+  const { data: mutes } = useValue<Record<string, unknown>>(member ? "mutes" : null);
   const { stickers } = useStickers();
   const { streaks } = useStreaks();
   const { streaks: channelStreaks } = useChannelStreaks();
   const escaped = useEscapedPair();
   const dmPairKey = room.kind === "dm" && member ? pairKeyOf(member.id, room.other.id) : null;
   const dmStreak = dmPairKey ? streaks.find((s) => s.id === dmPairKey) : undefined;
-  const dmDays = dmStreak?.days ?? 0;
+  const dmDays = liveDays(dmStreak);
   const chStreak = room.kind === "channel" ? channelStreaks.find((s) => s.id === room.id) : undefined;
-  const chDays = chStreak?.days ?? 0;
+  const chDays = liveDays(chStreak);
   const messages = useMemo(() => (entries<Omit<Message, "id">>(data) as Message[]).sort((a, b) => a.createdAt - b.createdAt), [data]);
 
   const [text, setText] = useState("");
@@ -84,10 +84,13 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
 
   const count = messages.length;
   const lastId = messages[count - 1]?.id;
-  const hasOlder = count >= limit;
+  // `count >= limit` alone asked for another page even when exactly 20 messages exist; once a
+  // bigger page comes back with the same number of rows there is nothing older to fetch.
+  const [noMore, setNoMore] = useState(false);
+  const hasOlder = count >= limit && !noMore;
 
   // the room changed → back to the newest 20 messages
-  useEffect(() => { setLimit(20); setLoadingOlder(false); keepOffset.current = null; }, [msgPath]);
+  useEffect(() => { setLimit(20); setLoadingOlder(false); keepOffset.current = null; setNoMore(false); }, [msgPath]);
 
   // scrolled to the very top → fetch the previous page and keep the reader where they were
   const onScroll = () => {
@@ -101,6 +104,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
   };
 
   useEffect(() => {
+    if (loadingOlder && count <= limit - 20) setNoMore(true);
     const el = list.current;
     if (!el || keepOffset.current === null) return;
     el.scrollTop = el.scrollHeight - keepOffset.current;
@@ -221,7 +225,8 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
             // everyone else gets a plain "new message" notification (bell + phone push)
             const handled = new Set([...mentioned, ...(reply?.memberId ? [reply.memberId] : [])]);
             const rest = MEMBERS.map((m) => m.id).filter((id) => id !== member.id && !handled.has(id));
-            if (rest.length) notify(rest, "chat", `${member.nick} · ${room.title}`, preview, url);
+            // bell only: pushing 7 phones for every message in a busy channel was pure noise
+            if (rest.length) notify(rest, "chat", `${member.nick} · ${room.title}`, preview, url, { push: false });
           }
           // streak bookkeeping: message totals, the pair streak (DM) and the group tier
           bumpMessages(member.id);
@@ -233,12 +238,25 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
           }
         }
       }
-    } catch (e) { if (body && !editing) setText(body); fail(e); }
+    } catch (e) {
+      if (body && !editing) setText(body);
+      // the message never landed: give the allowance back so a failed send does not eat the budget
+      if (!editing && sendLog.current?.length) {
+        sendLog.current.pop();
+        try { sessionStorage.setItem(SPAM_KEY, JSON.stringify(sendLog.current)); } catch { /* private mode */ }
+      }
+      fail(e);
+    }
     setBusy(false);
   };
 
+  const lastReact = useRef(0);
   const react = async (m: Message, emoji: string) => {
     if (mode === "offline") return;
+    // reactions used to be unlimited and each one rings the author's phone
+    const now = Date.now();
+    if (now - lastReact.current < 700) return;
+    lastReact.current = now;
     try {
       const u = await ensureAuth();
       const r = ref(fbDb(), `${msgPath}/${m.id}/reactions/${emoji}/${u.uid}`);
@@ -342,7 +360,16 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
           const author = memberById(m.memberId);
           return (
             <div key={m.id} id={`m-${m.id}`} className={`msg ${mine ? "mine" : ""} ${member && m.text?.includes("@" + handleOf(member)) ? "mentioned" : ""}`} onClick={() => setActive(active === m.id ? null : m.id)}>
-              <div className="flex items-baseline gap-2 text-xs">
+              <div className="msg-head">
+                <span
+                  className={`msg-ava${author ? "" : " guest"}`}
+                  style={author ? { borderColor: author.style.borderColor } : undefined}
+                  aria-hidden="true"
+                >
+                  {author
+                    ? <img src={author.image} alt="" loading="lazy" decoding="async" />
+                    : <i>{(m.name || "?").trim().charAt(0)}</i>}
+                </span>
                 <b style={{ color: author?.style.nameColor }}>{author ? (lang === "ar" ? author.nick : author.nickEn) : m.name}</b>
                 {!author && <span className="muted">({tr("زائر", "guest")})</span>}
                 <span className="muted">{fmt(m.createdAt)}{m.editedAt ? ` · ${tr("مُعدّلة", "edited")}` : ""}{m.pinned && <Pin size={11} strokeWidth={2.4} className="ic-inline" />}</span>
@@ -362,7 +389,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
               )}
               {active === m.id && mode !== "offline" && (
                 <div className="mt-2 flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
-                  {QUICK.map((e) => <button key={e} className="lg lg-sm lg-round" onClick={() => react(m, e)}>{e}</button>)}
+                  {QUICK.map((e) => <button key={e} className="lg lg-sm lg-round" aria-label={tr(`تفاعل ${e}`, `React ${e}`)} onClick={() => react(m, e)}>{e}</button>)}
                   <button className="lg lg-sm" onClick={() => { setReply(m); setEditing(null); setActive(null); }}><Reply /> {tr("رد", "Reply")}</button>
                   {mine && m.text && <button className="lg lg-sm" onClick={() => { setEditing(m); setReply(null); setText(m.text!); setActive(null); }}><Pencil /> {tr("تعديل", "Edit")}</button>}
                   {(mine || canModerate(m)) && <button className="lg lg-sm lg-danger" onClick={() => { if (confirm(tr("حذف الرسالة؟", "Delete message?"))) remove(ref(fbDb(), `${msgPath}/${m.id}`)).catch(fail); }}><Trash2 /> {tr("حذف", "Delete")}</button>}
@@ -391,7 +418,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
               {suggestions.map((m) => <button key={m.id} className="lg lg-sm" onClick={() => setText(text.replace(/@[^\s@]*$/, `@${handleOf(m)} `))}>@{handleOf(m)}</button>)}
             </div>
           )}
-          {panel === "emoji" && <div className="picker">{EMOJI.map((e) => <button key={e} onClick={() => setText(text + e)}>{e}</button>)}</div>}
+          {panel === "emoji" && <div className="picker">{EMOJI.map((e) => <button key={e} aria-label={tr(`إيموجي ${e}`, `Emoji ${e}`)} onClick={() => setText(text + e)}>{e}</button>)}</div>}
           {panel === "sticker" && (
             <div className="picker stickers">
               {stickers.map((s) => (

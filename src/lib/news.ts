@@ -18,7 +18,10 @@ export function useNews() {
   );
   useEffect(() => {
     if (data !== undefined && !error && data !== null) {
-      try { localStorage.setItem("gr_news", JSON.stringify(live.slice(0, 20))); } catch { /* quota */ }
+      // images are data URLs: twenty of them overflow the ~5 MB localStorage quota, so the cache
+      // keeps the newest eight posts and only the images of the first two.
+      const slim = live.slice(0, 8).map((n, i) => (i < 2 || !n.image ? n : { ...n, image: undefined }));
+      try { localStorage.setItem("gr_news", JSON.stringify(slim)); } catch { /* quota */ }
     }
   }, [data, error, live]);
   const offlineCopy = (data === undefined || error || (data === null && typeof navigator !== "undefined" && !navigator.onLine)) && cache.length > 0;

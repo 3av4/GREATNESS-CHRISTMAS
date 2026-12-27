@@ -1,10 +1,11 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { onDisconnect, onValue, ref, remove, serverTimestamp, set, update } from "firebase/database";
 import { fbAuth, fbDb, initAnalytics } from "@/lib/firebase";
 import { Snowflake } from "lucide-react";
 import { MEMBERS, OWNER_ID, SUPER_ID, memberByEmail, memberById, memberEmail, mergeStyle, type CardStyle, type Member } from "@/lib/members";
+import { disablePush, syncPushPrefs } from "@/lib/notify";
 
 export type Mode = "loading" | "member" | "guest" | "offline";
 export type Lang = "ar" | "en";
@@ -99,9 +100,14 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
   }, []);
 
+  const clearBlocked = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reportDbError = useCallback((e: unknown) => {
     const text = String((e as { code?: string; message?: string })?.code ?? (e as Error)?.message ?? e).toLowerCase();
-    if (text.includes("permission")) setDbBlocked(true);
+    if (!text.includes("permission")) return;
+    setDbBlocked(true);
+    // the banner used to stay forever after one rejected read; retry quietly after a while
+    if (clearBlocked.current) clearTimeout(clearBlocked.current);
+    clearBlocked.current = setTimeout(() => setDbBlocked(false), 30000);
   }, []);
 
   // boot
@@ -134,6 +140,14 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     } catch { setReady(true); }
     return () => { clearTimeout(timeout); unsub(); };
   }, []);
+
+  // Escape closes the sign-in prompt like every other dialog on the site
+  useEffect(() => {
+    if (!prompt) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPrompt(null); };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [prompt]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -229,6 +243,8 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     setPrefsState((old) => {
       const next = { ...old, ...p };
       store.set("gr_prefs", JSON.stringify(next));
+      // the phone only hears what the server knows: keep its copy of the categories in sync
+      if (p.notify) syncPushPrefs(next.notify).catch(() => {});
       return next;
     });
   }, []);
@@ -238,20 +254,17 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     if (!m) throw new Error("unknown-member");
     const auth = fbAuth();
     const email = memberEmail(id);
+    // Accounts are created by the super admin in the Firebase console, never by the browser:
+    // auto-creating one with the member id as its password handed every account to anyone who
+    // knew the id. A missing account now says so instead of being silently created.
     try {
       await signInWithEmailAndPassword(auth, email, password);
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";
-      const bad = ["auth/invalid-credential", "auth/user-not-found", "auth/wrong-password"].includes(code);
-      // First ever login of a predefined member: provision the account with the initial password (their id).
-      if (bad && password === id) {
-        try {
-          await createUserWithEmailAndPassword(auth, email, password);
-        } catch (e2) {
-          if ((e2 as { code?: string }).code === "auth/email-already-in-use") throw e;
-          throw e2;
-        }
-      } else throw e;
+      if (["auth/user-not-found", "auth/invalid-credential"].includes(code)) {
+        throw new Error("no-account");
+      }
+      throw e;
     }
     try { sessionStorage.removeItem("gr_offline"); } catch { /* private mode */ }
     setOffline(false);
@@ -263,14 +276,7 @@ export default function AppProvider({ children }: { children: ReactNode }) {
     const u = fbAuth().currentUser;
     if (u) await update(ref(fbDb(), `presence/${u.uid}`), { online: false, lastSeen: serverTimestamp() }).catch(() => {});
     if (memberByEmail(u?.email)) {
-      try {
-        const reg = await navigator.serviceWorker?.getRegistration();
-        const sub = await reg?.pushManager.getSubscription();
-        if (sub) {
-          await fetch("/api/push", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
-          await sub.unsubscribe();
-        }
-      } catch { /* push is optional */ }
+      try { await disablePush(); } catch { /* push is optional */ }
     }
     await signOut(fbAuth());
   }, []);
@@ -327,14 +333,19 @@ function QuickSignIn({ close }: { close: () => void }) {
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true); setErr("");
-        try { await login(id, pw); close(); } catch { setErr(tr("تعذّر تسجيل الدخول. تحقق من كلمة المرور والاتصال.", "Sign-in failed. Check password and connection.")); }
+        try { await login(id, pw); close(); }
+        catch (e) {
+          setErr(e instanceof Error && e.message === "no-account"
+            ? tr("الحساب غير مُهيّأ في Firebase — تواصل مع المشرف.", "Account not set up in Firebase — ask the admin.")
+            : tr("تعذّر تسجيل الدخول. تحقق من كلمة المرور والاتصال.", "Sign-in failed. Check password and connection."));
+        }
         setBusy(false);
       }}
     >
       <select className="field" value={id} onChange={(e) => setId(e.target.value)} aria-label={tr("العضو", "Member")}>
         {MEMBERS.map((m) => <option key={m.id} value={m.id}>{lang === "ar" ? m.nick : m.nickEn}</option>)}
       </select>
-      <input className="field" type="password" required value={pw} onChange={(e) => setPw(e.target.value)} placeholder={tr("كلمة المرور", "Password")} autoComplete="current-password" />
+      <input className="field" type="password" required autoFocus value={pw} onChange={(e) => setPw(e.target.value)} placeholder={tr("كلمة المرور", "Password")} autoComplete="current-password" />
       {err && <p className="error">{err}</p>}
       <div className="flex gap-2">
         <button className="lg lg-primary flex-1" disabled={busy} data-loading={busy}>{tr("دخول", "Sign in")}</button>

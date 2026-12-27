@@ -2,13 +2,26 @@
 
 ## One-time Firebase setup (required)
 1. **Realtime Database → Rules:** paste `database.rules.json` and publish (or `npx firebase-tools deploy --only database`).
-   Only `m_abd1` (SUPER ADMIN) can send notifications.
+   The rules are the whole access-control layer: streak rows are writable only by the two members of the pair,
+   streak days can only grow by one per write, `messageCounts` by forty, notification types are restricted to the
+   personal ones, and card/message/sticker images must be real `png|jpeg|webp` data URLs.
 2. **Authentication → Sign-in method:** keep *Email/Password* on and enable *Anonymous* (guest public chat).
-3. **Change the initial passwords.** A member's first password is their ID (for example `m_abd1`), so anyone who
-   knows the ID can sign in, including as SUPER ADMIN. Sign in to all eight accounts and change them in *Account*.
-4. **Authentication → Settings → Authorized domains:** add the deployed site's domain (e.g. `your-app.vercel.app`).
+3. **Accounts are created by the admin, never by the site.** Open *Authentication → Users → Add user* and create
+   `<id>@greatness-members.app` for each of the eight members (`m_abd1@greatness-members.app`, …). Before this
+   change the app created a missing account by itself **using the member id as its password**, which meant anyone
+   who knew an id could sign in as that member — including SUPER ADMIN. That path is gone; a missing account now
+   shows «هذا الحساب غير مُهيّأ في Firebase بعد».
+4. **Change the initial passwords from *Account → تغيير كلمة المرور*.** The first password of every account is its
+   id (for example `m_abd1`); the account page warns while it is still unchanged.
+5. **Authentication → Sign-in method → Email/Password → disable “Allow users to sign up”** once all eight users
+   exist. The site never signs anyone up, so this closes the door on creating `m_abd1@greatness-members.app`
+   from outside the app.
+6. **Authentication → Settings → Authorized domains:** add the deployed site's domain (e.g. `your-app.vercel.app`).
+7. *(Optional, strongest)* turn on **email verification** for the eight addresses and add
+   `auth.token.email_verified === true` to the `memberUids` / `mutes` / `dms` rules once every member has verified.
 
-Member accounts are created on first login as `<id>@greatness-members.app`.
+Guest browsing and the public chat still work through **Anonymous** auth; guests can never read DMs, `memberUids`
+or the mute list, because those rules now require a real member email.
 
 ## Deploying from GitHub (Vercel recommended)
 Because this app uses Next.js API routes (`/api/push`, `/api/push/send`, `/api/health`) and PostgreSQL (via Drizzle),
@@ -18,7 +31,9 @@ it cannot run on static-only **GitHub Pages**. Push this repository to **GitHub*
 2. Import the repository into [Vercel](https://vercel.com/).
 3. Add a PostgreSQL database (e.g. Neon, Supabase, or Vercel Postgres) and set `DATABASE_URL` in Vercel Environment Variables.
    Optionally set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (see `.env.example`).
-4. Run `npx drizzle-kit push` once against your production `DATABASE_URL` to create the `push_subscriptions` and `app_secrets` tables.
+4. No migration step: `ensureSchema()` in `src/db/index.ts` creates `push_subscriptions` and `app_secrets`
+   with `CREATE TABLE IF NOT EXISTS` on the first push request, so a brand-new database self-heals
+   (`npx drizzle-kit push` still works if you prefer it).
 5. Add your Vercel domain to Firebase **Authentication → Settings → Authorized domains**.
 
 ### Troubleshooting a failed Vercel build
@@ -69,6 +84,16 @@ a message leaderboard. The page is `/streak`, labelled **الترتيب** in the
   float. No CSS is applied on top of the drawing itself.
 - Stages have **no poetic names** — they are `المرحلة 1…5` / `Stage 1…5` (`STAGES` in
   `src/lib/streak.ts`): **0 → 3 → 10 → 30 → 100** days.
+- **The number shown is the streak *today*, not the last value written**: `liveDays()` in
+  `src/lib/streak.ts` returns the stored length only while `lastDay` is today or yesterday, so a
+  streak that broke three days ago reads **0** immediately instead of waiting for the next message
+  (rows are only rewritten when someone actually writes). Every surface uses it — the cards, the
+  chat chip, the mascot and the profile emblems.
+- **A day ends at midnight in the group's timezone (+01:00)**, not at UTC midnight: `dayKey()` used
+  `toISOString()`, which rolled the day over at 01:00 local time and cut conversations in half.
+- **Podium only for a live streak / a non-zero count**: `useRankings()` drops pairs whose
+  `liveDays` is 0 and members with 0 messages, so gold/silver/bronze always mean something. Rows
+  and cards without a place simply lose their metal colour.
 - **Day 0, not day 1**: a streak lights up the moment two people have written to each other. A pair
   streak (`streaks/{pairKey}`) starts at `days = 0` on the first day **both** members wrote, then
   grows one day per calendar day (UTC) in which both wrote again; a missed day resets it to 0.
@@ -109,7 +134,9 @@ a message leaderboard. The page is `/streak`, labelled **الترتيب** in the
 - **Logout lives only in `/account`** (and on the gate screen); the floating navigation no longer has
   a logout item, which used to spill outside the capsule on narrow phones.
 - Rules: `streaks`, `channelStreaks`, `groupStreak` and `messageCounts` are world-readable and
-  writable only by members (`memberUids` mapping). **Publish `database.rules.json`.**
+  writable only by members (`memberUids` mapping). A pair row is writable **only by one of the two
+  members in its key**, `days` may only grow by **one** per write, and a message counter by **forty**
+  per write — a single console write can no longer fake a leader. **Publish `database.rules.json`.**
 
 ## Chat notifications (green dot + phone push)
 - **Only the newest 20 messages are loaded per chat**; scrolling to the top fetches the previous
@@ -121,19 +148,40 @@ a message leaderboard. The page is `/streak`, labelled **الترتيب** in the
   the page does not hand out a fresh allowance; the toast says **«اسكت تراك أشغلتنا»** and states
   the limit.
 - **Language lives in الإعدادات** (Account → التفضيلات); the floating corner only has the bell.
-- Every new message in a channel notifies the other members (in-app bell + Web Push); a direct
-  message notifies the recipient. Mentions and replies keep their own, more specific notice.
+- **A message in a public channel rings the bell only** (`notify(..., { push: false })`): fanning a
+  phone push out to the other seven members for every single message flooded the devices and cost
+  seven Web Push calls per message. Direct messages, mentions, replies and reactions still push.
+- **Every message carries the author's circular portrait** next to the name (`.msg-ava` in
+  `globals.css`): 26 px, `object-fit: cover`, a ring in the member's own border colour, and an
+  initial-letter chip for guests — identical in public channels and in DMs.
+- **The list scrolls like an app on iOS**: `.messages` sets `overscroll-behavior: contain` and
+  `touch-action: pan-y`, so reaching the top no longer triggers pull-to-refresh or a fake
+  “load older” request.
+- **Reactions are limited to one per 700 ms** — each reaction notifies the author on their phone, so
+  an unlimited tap loop was a free way to harass someone.
+- **A failed send refunds the spam budget**: the timestamp is popped from `sessionStorage.gr_spam_log`
+  when the write is rejected, so a permission or network error does not eat the allowance.
+- **Older messages are only fetched while there are any**: once a bigger page comes back with the
+  same number of rows, the “scroll up” hint stops asking the database.
 - The **chat tab shows a green dot** while a chat notification is unread; opening `/chat` clears it
   (`markChatRead` in `AppProvider`, timestamp kept in `localStorage.gr_seen_chat`).
 - The bell panel has **مسح الكل / Clear all**: it deletes `notifications/{memberId}` and hides the
   broadcasts the member has already seen (`localStorage.gr_cleared`).
 - Push needs the member to press **الحساب → تفعيل إشعارات الدفع** once (and `DATABASE_URL` +
-  VAPID keys on the server). `/api/push/send` accepts any member for 1-to-1 targets with a 2.5 s
-  per-member rate limit; only the super admin may broadcast (`all`).
+  VAPID keys on the server). `/api/push/send` keeps a per-member-per-type throttle, refuses the
+  broadcast types (`news` / `event` / `update`) to anyone but the super admin, and only the super
+  admin may target `all`.
+- **Turning a category off actually silences the phone**: `syncPushPrefs()` re-POSTs the saved
+  subscription with the new switches whenever they change (before, only the bell changed while the
+  server kept the old copy).
+- **Unsubscribing requires a signed-in member**: `DELETE /api/push` verifies the ID token, so an
+  endpoint URL alone can no longer kill someone else's notifications.
+- **The bell marks notifications as read when it opens**, not only when it closes.
 - Per-type switches live in Account → الإشعارات (a new **رسائل الشات العام** switch).
 - Rules: `notifications/{mid}/{id}` may be created by a member only when `from` equals their own
-  member id (and they are not the recipient), so members can ring each other's bell but cannot spam
-  the whole roster. **Publish `database.rules.json`**.
+  member id, they are not the recipient, **and the type is a personal one** (`chat`, `dm`, `mention`,
+  `reply`, `reaction`) — a member can no longer forge an “official” update in another member's bell.
+  **Publish `database.rules.json`**.
 
 ## Shared stickers
 The sticker button in the chat composer opens a real image-sticker library (it used to be a list of
@@ -177,7 +225,52 @@ Every member can put their own picture behind their card.
   darkens the top strip and the bottom band behind the info panel, so names stay readable while the
   middle of the photo keeps every detail.
 
+## Intro, motion and performance
+- **The intro can be skipped from the second 2** (`canSkip` in `src/components/intro/Intro.tsx`): the
+  Skip button used to wait for 10 s, and it appeared late when the 3D engine was slow because it was
+  tied to the animation clock. It now uses a plain 2 s timer.
+- **The 3D layer is skipped where it hurts**: `WinterWorld` does not import Babylon at all with
+  “motion effects” off, on `save-data`/2G connections, on ≤3 logical cores or under 4 GB of device
+  memory — the CSS backdrop looks the same and the page boots instantly. Toggling motion back on
+  rebuilds the scene.
+- **The mascot no longer measures the DOM 60 times a second**: `place()` caches the box size and a
+  `ResizeObserver` refreshes it, and its chatter pauses while the tab is hidden.
+- **`public/sw.js` is `greatness-v15`** and uses *stale-while-revalidate* for artwork: the cached
+  portrait/logo shows instantly while the fresh copy is fetched, so replacing an image reaches
+  installed clients **without** a version bump (build output under `/_next/static/` stays
+  cache-first because its filenames are hashed). `sw.js` itself is served with
+  `Cache-Control: max-age=0, must-revalidate`.
+- **The medals stay readable on a phone**: under 560 px the leaderboard pill keeps the crown and the
+  place number but drops its label, so the member's name is no longer squeezed to an ellipsis.
+
+## Security & sharing hardening
+- **No account is ever created from the browser** (see the setup section above) — the biggest hole in
+  the old code.
+- **Database rules were tightened**, not just documented: participants-only streak writes, `+1`
+  ceiling on streak days, `+40` ceiling on a message counter, member-email requirement for
+  `memberUids`/`mutes`, personal-only notification types for member-authored notices, and
+  `data:image/(png|jpeg|webp);base64` required for every stored image (card background, message,
+  sticker).
+- **`Content-Security-Policy-Report-Only`** plus `Permissions-Policy` and
+  `X-Content-Type-Options`/`Referrer-Policy`/`X-Frame-Options` are set in `next.config.ts`;
+  `poweredByHeader` is off. The policy is report-only so a mistake can never blank the live site —
+  switch it to `Content-Security-Policy` once the console reports are clean.
+- **Link previews and crawlers**: `metadataBase`, Open Graph and Twitter tags (using
+  `public/brand/logo.webp`), plus `robots.txt` and `sitemap.xml` that keep `/admin`, `/account`,
+  `/gate` and `/api/` out of every index. Set `NEXT_PUBLIC_SITE_URL` when a custom domain is used.
+- **Admin fixes**: deleting a channel also removes its streak and its messages (one by one, so the
+  rules accept it), and editing an event no longer rewrites its `createdAt`.
+- **Install button** registers `beforeinstallprompt` inside the component (it used to attach at
+  module load and could miss the event), and every dialog (sign-in prompt, mascot card, install
+  help) closes with **Escape**.
+- **The offline news cache is bounded**: eight posts, images only for the first two, so it cannot
+  fill the ~5 MB `localStorage` quota.
+
 ## Notes
 - Local testing: run the Auth (9099) and Database (9000) emulators, then build with `NEXT_PUBLIC_FIREBASE_EMULATOR=1`.
-- If you replace `star.webp` or the background, bump `CACHE` in `public/sw.js` so installed clients
-  pick the new file up.
+- If you replace `star.webp` or the background you no longer have to bump `CACHE` in `public/sw.js`
+  (artwork is stale-while-revalidate); bumping it is still fine to force every client to drop
+  everything.
+- `scripts/__pycache__/` is git-ignored now (`*.pyc`), and `npm run lint` passes with **0 errors**
+  (the remaining warnings are the React-Compiler rules that do not fit browser-only boot code and are
+  documented in `eslint.config.mjs`).

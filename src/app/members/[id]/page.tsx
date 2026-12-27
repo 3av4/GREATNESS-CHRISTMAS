@@ -20,7 +20,7 @@ export default function ProfilePage() {
   const rank = RANKS[m.rank];
   // podium emblems: the leader of each race wears one on his own profile
   const msgP = messagePlace(m.id);
-  const pairP = (() => { const row = streakOf(m.id); return row && (row.days ?? 0) > 0 ? streakPlace(m.id) : 0; })();
+  const pairP = streakOf(m.id) ? streakPlace(m.id) : 0; // `useRankings` only ranks live streaks
   const partner = (() => { const row = streakOf(m.id); if (!row) return ""; const pid = row.a === m.id ? row.b : row.a; const p = memberById(pid); return p ? (lang === "ar" ? p.nick : p.nickEn) : ""; })();
   const facts = [
     [tr("الاسم المستعار", "Nickname"), lang === "ar" ? m.nick : m.nickEn],

@@ -61,17 +61,25 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
 
   const home = useRef(goHome);
   const runAway = useRef(escape);
-  home.current = goHome;
-  runAway.current = escape;
+  useEffect(() => { home.current = goHome; runAway.current = escape; }, [goHome, escape]);
 
   // The bubble speaks on a slow, readable rhythm. Every line is drawn at random from the group's
   // replies, skipping anything it said recently, and it always opens with its stage line so the
   // first thing you read makes sense. Computed after mount so the server and client never differ.
   useEffect(() => {
     setLine(nextMascotLine(stage, title, ar, true));
-    const t = setInterval(() => { setLine(nextMascotLine(stage, title, ar)); setTalking(true); }, SPEAK_EVERY);
+    // a hidden tab keeps its timers, but nobody is reading: pause the chatter until it is back
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const start = () => {
+      if (timer) return;
+      timer = setInterval(() => { setLine(nextMascotLine(stage, title, ar)); setTalking(true); }, SPEAK_EVERY);
+    };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+    const onVis = () => (document.hidden ? stop() : start());
+    start();
+    document.addEventListener("visibilitychange", onVis);
     const hide = setTimeout(() => setTalking(false), 8000);
-    return () => { clearInterval(t); clearTimeout(hide); };
+    return () => { stop(); clearTimeout(hide); document.removeEventListener("visibilitychange", onVis); };
   }, [stage, title, ar]);
 
   /* ---------------- motion: anchored, but never still ---------------- */
@@ -84,9 +92,14 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
     let raf = 0;
     const t0 = performance.now();
 
+    // measured once (and again on resize) instead of once per animation frame: reading layout at
+    // 60 fps forced a synchronous reflow on every phone
+    const size = { w: innerWidth, h: innerHeight };
     const bounds = () => {
       const r = box.getBoundingClientRect();
-      return { w: r.width || innerWidth, h: r.height || innerHeight };
+      size.w = r.width || innerWidth;
+      size.h = r.height || innerHeight;
+      return size;
     };
 
     // Where it parks (upper corner), how much room it has to float, and how far it swings.
@@ -130,7 +143,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
 
     const tick = (t: number) => {
       const time = (t - t0) / 1000;
-      const b = bounds();
+      const b = size;
       const r = state.size / 2;
       const speed = loose ? 1 : 1.25;
       if (!state.drag) {
@@ -230,6 +243,8 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
 
     place();
     addEventListener("resize", place);
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
     box.addEventListener("pointermove", onPointer, { passive: true });
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointermove", onMove);
@@ -238,6 +253,7 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
+      ro.disconnect();
       removeEventListener("resize", place);
       box.removeEventListener("pointermove", onPointer);
       el.removeEventListener("pointerdown", onDown);
@@ -258,6 +274,14 @@ export default function StreakMascot({ id, kind, title, days, name, href, onRena
   };
 
   const toggle = () => setOpen((o) => !o);
+
+  // Escape closes the card (the close button stays for touch)
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <div className={`mascot-layer ${loose ? "loose" : ""}`} ref={layer}>
