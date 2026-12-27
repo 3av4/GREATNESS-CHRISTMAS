@@ -6,9 +6,6 @@ import { useApp } from "./AppProvider";
 
 type BIP = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 let deferred: BIP | null = null;
-if (typeof window !== "undefined") {
-  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e as BIP; });
-}
 
 export default function InstallButton({ className = "" }: { className?: string }) {
   const { tr, toast } = useApp();
@@ -16,10 +13,19 @@ export default function InstallButton({ className = "" }: { className?: string }
   const [installed, setInstalled] = useState(false);
   useEffect(() => {
     setInstalled(matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true);
+    const grab = (e: Event) => { e.preventDefault(); deferred = e as BIP; };
     const done = () => setInstalled(true);
+    addEventListener("beforeinstallprompt", grab);
     addEventListener("appinstalled", done);
-    return () => removeEventListener("appinstalled", done);
+    return () => { removeEventListener("beforeinstallprompt", grab); removeEventListener("appinstalled", done); };
   }, []);
+  useEffect(() => {
+    if (!help) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setHelp(null); };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [help]);
+
   if (installed) return null;
 
   const install = async () => {

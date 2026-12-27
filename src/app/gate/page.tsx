@@ -28,13 +28,15 @@ export default function GatePage() {
       router.push("/");
     } catch (error) {
       const code = (error as { code?: string }).code ?? "";
+      const noAccount = error instanceof Error && error.message === "no-account";
       const wrong = ["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found"].includes(code);
       setErr(
-        wrong ? tr("كلمة المرور غير صحيحة.", "Incorrect password.")
+        noAccount ? tr("هذا الحساب غير مُهيّأ في Firebase بعد — تواصل مع مشرف المجموعة.", "This account is not set up in Firebase yet — ask the group admin.")
+          : wrong ? tr("كلمة المرور غير صحيحة.", "Incorrect password.")
           : code === "auth/too-many-requests" ? tr("محاولات كثيرة. انتظر قليلًا.", "Too many attempts. Please wait.")
           : tr("تعذّر الاتصال بخدمة الدخول.", "Could not reach the sign-in service."),
       );
-      if (!wrong) setCanOffline(true);
+      if (!wrong && !noAccount) setCanOffline(true);
     }
     setBusy(false);
   };

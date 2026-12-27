@@ -2,7 +2,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
-import { push, ref, remove, serverTimestamp, set, update } from "firebase/database";
+import { get, push, ref, remove, serverTimestamp, set, update } from "firebase/database";
 import { useApp } from "@/components/AppProvider";
 import { useChannels, type Channel, type Presence } from "@/lib/channels";
 import { fbDb } from "@/lib/firebase";
@@ -137,7 +137,7 @@ function Channels() {
           <b className="flex flex-1 items-center gap-1"># {c.name} {c.locked && <Lock size={13} strokeWidth={2.4} />}</b>
           <button className="lg lg-sm" onClick={() => { const n = prompt(tr("الاسم الجديد", "New name"), c.name); if (n?.trim()) act(() => update(ref(fbDb(), `channels/${c.id}`), { name: n.trim() })); }}>{tr("إعادة تسمية", "Rename")}</button>
           <button className="lg lg-sm" onClick={() => act(() => update(ref(fbDb(), `channels/${c.id}`), { name: c.name, locked: !c.locked }))}>{c.locked ? tr("فتح", "Unlock") : tr("قفل", "Lock")}</button>
-          <button className="lg lg-sm lg-danger" disabled={c.id === "general"} onClick={() => { if (confirm(tr("حذف القناة؟", "Delete channel?"))) act(() => del(`channels/${c.id}`)); }} aria-label={tr("حذف القناة", "Delete channel")}><Trash2 /></button>
+          <button className="lg lg-sm lg-danger" disabled={c.id === "general"} onClick={() => { if (confirm(tr("حذف القناة ورسائلها؟", "Delete the channel and its messages?"))) act(async () => { await del(`channels/${c.id}`); await del(`channelStreaks/${c.id}`).catch(() => {}); const snap = await get(ref(fbDb(), `messages/${c.id}`)).catch(() => null); const ids = Object.keys((snap?.val() as Record<string, unknown>) ?? {}); await Promise.allSettled(ids.map((mid) => del(`messages/${c.id}/${mid}`))); }); }} aria-label={tr("حذف القناة", "Delete channel")}><Trash2 /></button>
         </div>
       ))}
     </div>
@@ -204,7 +204,8 @@ function EventsAdmin() {
       <form className="glass panel grid gap-2" onSubmit={async (e) => {
         e.preventDefault();
         const target = id ? ref(fbDb(), `events/${id}`) : push(ref(fbDb(), "events"));
-        if (await act(() => set(target, { ...f, createdAt: serverTimestamp() }))) {
+        const created = id ? (data?.[id] as { createdAt?: number } | undefined)?.createdAt ?? serverTimestamp() : serverTimestamp();
+        if (await act(() => set(target, { ...f, createdAt: created }))) {
           if (!id) notify("all", "event", f.title, f.date, "/news");
           setF(blank); setId(null);
         }

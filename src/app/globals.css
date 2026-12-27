@@ -251,7 +251,19 @@ textarea.field { resize: vertical; }
 .side-item[aria-current="true"] { background: rgba(0,168,255,.22); }
 .online-dot { width: 9px; height: 9px; border-radius: 50%; background: #5b6f88; flex: none; }
 .online-dot.on { background: #37f29a; box-shadow: 0 0 8px #37f29a; }
-.messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  /* iOS: keep the chat scroll inside the chat instead of bouncing the whole page (which fired
+     pull-to-refresh and fake "load older" requests every time the list hit the top). */
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+/* author chip: a real circular portrait next to the name */
+.msg-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: .72rem; line-height: 1.2; }
+.msg-head b { font-weight: 900; }
+.msg-ava { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%;
+  overflow: hidden; background: rgba(8, 26, 50, .9); border: 1.5px solid var(--line);
+  box-shadow: 0 2px 8px rgba(0, 12, 36, .55), inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.msg-ava img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.msg-ava i { font-style: normal; font-size: .68rem; font-weight: 900; color: var(--arctic); }
+.msg-ava.guest { border-color: rgba(120, 220, 255, .35); background: linear-gradient(150deg, rgba(120, 220, 255, .22), rgba(3, 8, 23, .8)); }
 .msg { max-width: min(82%, 560px); align-self: flex-start; padding: 8px 12px; border-radius: 18px; background: var(--glass-2); border: 1px solid var(--line); overflow-wrap: anywhere; }
 .msg.mine { align-self: flex-end; background: linear-gradient(135deg, rgba(0,51,255,.38), rgba(0,168,255,.22)); }
 .msg.mentioned { border-color: var(--cyan); box-shadow: 0 0 14px rgba(112,232,255,.35); }
@@ -351,6 +363,8 @@ textarea.field { resize: vertical; }
 .board-row .lb-avatar { grid-area: face; }
 .board-who { grid-area: who; display: grid; min-width: 0; }
 .bw-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* on a phone the leader's name has no room next to a full pill: keep the metal, lose the words */
+@media (max-width: 560px) { .bw-line .medal-badge .mb-txt { display: none; } }
 .bw-line b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; font-weight: 900; }
 .board-who em { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: .66rem; color: var(--muted); }
@@ -431,7 +445,7 @@ textarea.field { resize: vertical; }
   background: rgba(32, 20, 0, .22); }
 .medal-badge[data-place="2"] { color: #14202e; background: linear-gradient(140deg, #f4f9ff, #c3d3e4 55%, #93a7bb); border-color: rgba(255, 255, 255, .8); box-shadow: 0 6px 16px rgba(120, 140, 165, .35); }
 .medal-badge[data-place="3"] { color: #241305; background: linear-gradient(140deg, #f7d2ac, #cf8b4f 55%, #9c5c26); border-color: rgba(255, 214, 180, .75); box-shadow: 0 6px 16px rgba(150, 80, 30, .35); }
-.medal-badge::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .55) 48%, transparent 62%); transform: translateX(-120%); animation: medalShine 4.5s ease-in-out infinite; }
+.medal-badge::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .32) 48%, transparent 62%); transform: translateX(-120%); animation: medalShine 4.5s ease-in-out infinite; }
 .medal-badge.sm { font-size: .66rem; padding: 3px 8px 3px 6px; }
 .medal-badge.sm .mb-ico svg { width: 12px; height: 12px; }
 @keyframes medalShine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }

@@ -34,8 +34,27 @@ export type ChannelStreak = { id: string; days: number; lastDay?: string; sent?:
 export const pairKeyOf = (x: string, y: string) => [x, y].sort().join("_");
 /** The two member ids behind a pair key. Member ids themselves contain `_`, so never split the key. */
 export const idsOfKey = (key: string) => MEMBERS.filter((m) => key.startsWith(`${m.id}_`) || key.endsWith(`_${m.id}`)).map((m) => m.id);
-export const dayKey = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
+/**
+ * The group lives in Algeria / Lebanon / Iraq, so a "day" ends at midnight in the group's own
+ * timezone (+01:00) and not at UTC midnight, which used to break streaks at 01:00 local time.
+ */
+export const DAY_OFFSET_MS = 60 * 60 * 1000;
+export const dayKey = (offsetDays = 0) =>
+  new Date(Date.now() + DAY_OFFSET_MS + offsetDays * 86400000).toISOString().slice(0, 10);
 export const partnerOf = (s: Pick<Streak, "a" | "b">, me: string) => (s.a === me ? s.b : s.a);
+
+/**
+ * The streak as it stands **right now**, not the number that was stored the last time someone
+ * wrote. A row only changes when a message is sent, so a streak that broke three days ago kept
+ * showing its old length until the next message; now it reads 0 as soon as a whole day is missed.
+ */
+export const liveDays = (row?: { days?: number; lastDay?: string } | null): number => {
+  const days = row?.days ?? 0;
+  if (days <= 0) return 0;
+  const last = row?.lastDay;
+  if (!last) return days; // very old rows have no day stamp — trust what is stored
+  return last === dayKey() || last === dayKey(-1) ? days : 0;
+};
 
 type StreakMap = Record<string, Omit<Streak, "id">>;
 
@@ -68,7 +87,7 @@ export function useChannelStreaks() {
 
 export function useGroupStreak() {
   const { data } = useValue<{ days?: number; best?: number; lastDay?: string }>("groupStreak");
-  return { days: data?.days ?? 0, best: data?.best ?? 0, loading: data === undefined };
+  return { days: data?.days ?? 0, best: data?.best ?? 0, lastDay: data?.lastDay, loading: data === undefined };
 }
 
 export function useMessageCounts() {

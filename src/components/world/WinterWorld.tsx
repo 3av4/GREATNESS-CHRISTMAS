@@ -10,12 +10,22 @@ export default function WinterWorld({ mode, worldRef, onState }: { mode: SceneMo
   const [state, setState] = useState<EngineState>("loading");
   const { prefs } = useApp();
   const latest = useRef({ mode, prefs });
-  latest.current = { mode, prefs };
+  useEffect(() => { latest.current = { mode, prefs }; }, [mode, prefs]);
 
   useEffect(() => {
     let dead = false;
     const report = (s: EngineState) => { if (!dead) { setState(s); onState(s); } };
     // WebGPU first; if the device is lost, rebuild on WebGL 2; if that fails too, stay on the CSS fallback.
+    // The 3D layer is a few megabytes of Babylon; on a low-end phone, a metered connection or with
+    // "motion effects" off the CSS backdrop looks the same and costs nothing, so it is not imported.
+    const conn = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    const mem = (navigator as unknown as { deviceMemory?: number }).deviceMemory;
+    const weak = !!conn?.saveData
+      || /(^|-)(2g|slow-2g)$/.test(conn?.effectiveType ?? "")
+      || (navigator.hardwareConcurrency ?? 8) <= 3
+      || (typeof mem === "number" && mem < 4);
+    if (weak || !latest.current.prefs.motion) { report("css"); return; }
+
     const boot = (allowWebGPU: boolean) => {
       const fail = () => {
         const kind = worldRef.current?.kind;
@@ -38,7 +48,7 @@ export default function WinterWorld({ mode, worldRef, onState }: { mode: SceneMo
     };
     boot(true);
     return () => { dead = true; worldRef.current?.dispose(); worldRef.current = null; };
-  }, [onState, worldRef]);
+  }, [onState, worldRef, prefs.motion]);
 
   useEffect(() => { worldRef.current?.setMode(mode); }, [mode, worldRef]);
   useEffect(() => { worldRef.current?.setPrefs(prefs.motion, prefs.snow); }, [prefs.motion, prefs.snow, worldRef]);

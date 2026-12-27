@@ -31,7 +31,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   }, [intro]);
 
   const modeRef = useRef(mode);
-  modeRef.current = mode;
+  useEffect(() => { modeRef.current = mode; }, [mode]);
   const done = useCallback(() => {
     try { sessionStorage.setItem("gr_intro", "1"); } catch { /* ignore */ }
     setIntro(false);
