@@ -47,7 +47,12 @@ export default function ProfilePage() {
             <span>{[...m.badges, ...s.emblems].join(" ")}</span>
           </div>
           <p className="text-xl font-bold" dir="rtl">«{m.motto}»</p>
-          {s.bio && <p className="profile-bio" dir="auto">{s.bio}</p>}
+          {s.bio && (
+            <blockquote className="profile-bio" dir="auto">
+              <span className="profile-bio-mark" aria-hidden="true">”</span>
+              {s.bio}
+            </blockquote>
+          )}
           <dl className="mt-4">
             {facts.map(([k, v]) => <div className="row justify-between" key={k}><dt className="muted">{k}</dt><dd className="font-bold">{v}</dd></div>)}
           </dl>

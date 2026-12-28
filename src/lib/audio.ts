@@ -50,6 +50,23 @@ export function probeDuration(src: string, timeout = 9000): Promise<number> {
   });
 }
 
+/**
+ * The bars drawn under a clip. They are derived from the track name, so every song gets its own
+ * little shape without downloading or analysing any audio.
+ */
+export function waveBars(seed: string, n = 46): number[] {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    h ^= h << 13; h ^= h >>> 17; h ^= h << 5;
+    const v = Math.abs(h % 1000) / 1000;
+    const arch = 0.55 + 0.45 * Math.sin((Math.PI * i) / Math.max(1, n - 1));
+    out.push(Math.min(1, 0.2 + v * 0.6 * arch + 0.18 * arch));
+  }
+  return out;
+}
+
 export const fmtTime = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;

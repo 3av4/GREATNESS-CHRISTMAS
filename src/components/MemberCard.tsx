@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type 
 import { OWNER_ID, RANKS, type CardStyle, type Member } from "@/lib/members";
 import { useApp } from "./AppProvider";
 import { Snow } from "./world/WinterWorld";
+import { ClipChip, ClipLabel } from "./AudioClip";
 
 export function Portrait({ member, transition }: { member: Member; transition?: boolean }) {
   const [failed, setFailed] = useState(false);
@@ -81,6 +82,13 @@ export function CardFace({ member, style, transition }: { member: Member; style:
           </div>
           <div className="mt-1 text-sm" dir="rtl">«{member.motto}»</div>
           {style.bio && <p className="mcard-bio" dir="auto">{style.bio}</p>}
+          {style.audio && (
+            <div className="mcard-clip">
+              {style.audio.sourceType !== "upload" && style.audio.urlOrData
+                ? <ClipChip audio={style.audio} src={style.audio.urlOrData} />
+                : <ClipLabel audio={style.audio} />}
+            </div>
+          )}
         </div>
       </div>
       <span className={`frame frame-${style.frameStyle}`} />
