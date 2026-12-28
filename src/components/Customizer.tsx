@@ -61,15 +61,24 @@ export default function Customizer() {
               return <button key={x} className="lg lg-sm lg-round" aria-pressed={on} disabled={!on && draft.emblems.length >= 2} onClick={() => setDraft({ ...draft, emblems: on ? draft.emblems.filter((e) => e !== x) : [...draft.emblems, x] })}>{x}</button>;
             })}
           </div>
-          <p className="mt-4 mb-2">{tr("نبذة عنك (البايو)", "Your bio")} — {cleanBio(draft.bio).length}/{MAX_BIO}</p>
+          <div className="bio-head">
+            <p className="pick-label m-0">{tr("نبذة عنك (البايو)", "Your bio")}</p>
+            <span className={`bio-count${cleanBio(draft.bio).length >= MAX_BIO ? " is-full" : ""}`}>
+              {cleanBio(draft.bio).length}/{MAX_BIO}
+            </span>
+          </div>
           <textarea
-            className="field"
+            className="field bio-field"
             rows={3}
             maxLength={MAX_BIO}
             value={draft.bio ?? ""}
             placeholder={tr("سطرين عنك… يظهرون على بطاقتك وفي بروفايلك.", "A couple of lines about you… they show on your card and profile.")}
             onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
           />
+          <span className="bio-meter" aria-hidden="true">
+            <i style={{ width: `${Math.min(100, (cleanBio(draft.bio).length / MAX_BIO) * 100)}%` }}
+               className={cleanBio(draft.bio).length >= MAX_BIO ? "is-full" : undefined} />
+          </span>
           <p className="muted mt-1 text-xs">
             {tr("البايو يُحفظ مع البطاقة، ويشوفه كل الزوار، وتقدر تغيّره أو تمسحه وقت ما تريد.",
                 "The bio is saved with the card, everyone sees it, and you can change or clear it whenever you want.")}

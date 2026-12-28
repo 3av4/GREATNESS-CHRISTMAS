@@ -19,6 +19,8 @@ export type MemberAudio = {
   sourceType: AudioSource;
   /** https URL for `itunes` / `url`; uploads keep their bytes in `memberAudio/$mid`. */
   urlOrData?: string;
+  /** cover art (https, catalogue sources only) shown beside the player */
+  art?: string;
   /** where the clip starts inside the track (seconds) */
   startSec: number;
   /** how long it plays before it stops by itself */
@@ -41,11 +43,13 @@ export function cleanAudio(v: unknown): MemberAudio | undefined {
   const url = typeof a.urlOrData === "string" ? a.urlOrData.trim().slice(0, 600) : "";
   if (sourceType !== "upload" && !/^https?:\/\//i.test(url)) return undefined;
   const raw = typeof a.startSec === "number" && Number.isFinite(a.startSec) ? a.startSec : 0;
+  const art = typeof a.art === "string" && /^https:\/\//i.test(a.art.trim()) ? a.art.trim().slice(0, 300) : undefined;
   return {
     title,
     artist: typeof a.artist === "string" ? a.artist.trim().slice(0, 80) || undefined : undefined,
     sourceType,
     urlOrData: sourceType === "upload" ? undefined : url,
+    art,
     startSec: Math.round(Math.min(Math.max(raw, 0), 7200) * 10) / 10,
     duration: a.duration,
   };

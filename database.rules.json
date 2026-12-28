@@ -45,6 +45,9 @@
           "urlOrData": {
             ".validate": "newData.isString() && newData.val().length <= 800 && newData.val().beginsWith('https://')"
           },
+          "art": {
+            ".validate": "newData.isString() && newData.val().length <= 300 && newData.val().beginsWith('https://')"
+          },
           "startSec": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7200"
           },
