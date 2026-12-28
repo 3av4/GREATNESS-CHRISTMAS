@@ -11,7 +11,7 @@ import { ImagePlus, RotateCcw, Save, Trash2 } from "lucide-react";
 
 /** A member edits only their own card (enforced by database rules). */
 export default function Customizer() {
-  const { member, styleOf, customs, tr, toast, reportDbError } = useApp();
+  const { member, styleOf, customs, tr, lang, toast, reportDbError } = useApp();
   const [draft, setDraft] = useState<CardStyle | null>(null);
   const [busy, setBusy] = useState(false);
   const saved = member ? JSON.stringify(customs[member.id] ?? null) : "";
@@ -75,6 +75,21 @@ export default function Customizer() {
             placeholder={tr("سطرين عنك… يظهرون على بطاقتك وفي بروفايلك.", "A couple of lines about you… they show on your card and profile.")}
             onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
           />
+          <div className="bio-ideas">
+            {(lang === "ar"
+              ? ["عاشق للشتاء ❄️", "أسطورة الرسائل 💬", "هنا من أول يوم ⭐", "صاحب أطول ستريك 🔥"]
+              : ["Winter person ❄️", "Message legend 💬", "Here from day one ⭐", "Longest streak 🔥"]
+            ).map((idea) => (
+              <button
+                type="button"
+                key={idea}
+                className="bio-idea"
+                onClick={() => setDraft({ ...draft, bio: cleanBio(`${draft.bio ? `${draft.bio} · ` : ""}${idea}`) })}
+              >
+                {idea}
+              </button>
+            ))}
+          </div>
           <span className="bio-meter" aria-hidden="true">
             <i style={{ width: `${Math.min(100, (cleanBio(draft.bio).length / MAX_BIO) * 100)}%` }}
                className={cleanBio(draft.bio).length >= MAX_BIO ? "is-full" : undefined} />

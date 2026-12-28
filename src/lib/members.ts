@@ -10,9 +10,10 @@ export type Rank = "admin" | "owner" | "member";
 export const MAX_BIO = 220;
 /** base64 of a ≤60 s opus clip; must match the `memberAudio` rule. */
 export const MAX_AUDIO_CHARS = 420000;
-export type ClipSeconds = 20 | 30 | 60;
-export const CLIP_LENGTHS: ClipSeconds[] = [20, 30, 60];
-export type AudioSource = "itunes" | "url" | "upload";
+export type ClipSeconds = 20 | 30 | 60 | 90 | 120;
+export const CLIP_LENGTHS: ClipSeconds[] = [20, 30, 60, 90, 120];
+/** `audius` is a whole song from the free catalogue, `itunes` is a 30 s preview, `url`/`upload` speak for themselves */
+export type AudioSource = "audius" | "itunes" | "url" | "upload";
 export type MemberAudio = {
   title: string;
   artist?: string;
@@ -27,7 +28,8 @@ export type MemberAudio = {
   duration: ClipSeconds;
 };
 
-export const isClipLength = (v: unknown): v is ClipSeconds => v === 20 || v === 30 || v === 60;
+export const isClipLength = (v: unknown): v is ClipSeconds =>
+  v === 20 || v === 30 || v === 60 || v === 90 || v === 120;
 
 export const cleanBio = (v: unknown) =>
   typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, MAX_BIO) : "";
@@ -38,7 +40,9 @@ export function cleanAudio(v: unknown): MemberAudio | undefined {
   const a = v as Partial<MemberAudio>;
   const title = typeof a.title === "string" ? a.title.trim().slice(0, 80) : "";
   const sourceType: AudioSource | null =
-    a.sourceType === "itunes" || a.sourceType === "url" || a.sourceType === "upload" ? a.sourceType : null;
+    a.sourceType === "audius" || a.sourceType === "itunes" || a.sourceType === "url" || a.sourceType === "upload"
+      ? a.sourceType
+      : null;
   if (!title || !sourceType || !isClipLength(a.duration)) return undefined;
   const url = typeof a.urlOrData === "string" ? a.urlOrData.trim().slice(0, 600) : "";
   if (sourceType !== "upload" && !/^https?:\/\//i.test(url)) return undefined;

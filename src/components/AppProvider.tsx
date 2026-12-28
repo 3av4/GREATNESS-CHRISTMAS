@@ -16,7 +16,8 @@ export type Prefs = {
   motion: boolean;
   snow: boolean;
   sound: boolean;
-  theme: "dark" | "light";
+  /** `auto` follows the phone's own light/dark setting */
+  theme: "dark" | "light" | "auto";
   quality: Quality;
   notify: { chat: boolean; dm: boolean; mention: boolean; reply: boolean; reaction: boolean; news: boolean; event: boolean; update: boolean };
 };
@@ -192,8 +193,16 @@ export default function AppProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = prefs.theme;
+    const mq = matchMedia("(prefers-color-scheme: light)");
+    const paint = () => {
+      document.documentElement.dataset.theme =
+        prefs.theme === "auto" ? (mq.matches ? "light" : "dark") : prefs.theme;
+    };
+    paint();
     document.documentElement.dataset.motion = prefs.motion ? "on" : "off";
+    if (prefs.theme !== "auto") return;
+    mq.addEventListener("change", paint);
+    return () => mq.removeEventListener("change", paint);
   }, [prefs.theme, prefs.motion]);
 
   // card customizations (public read)
