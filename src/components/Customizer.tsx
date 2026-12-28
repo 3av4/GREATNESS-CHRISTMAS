@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ref, remove, set } from "firebase/database";
+import { ref, remove, update } from "firebase/database";
 import { fbDb } from "@/lib/firebase";
-import { BACKGROUND_MAX_PX, EMBLEMS, FRAMES, MAX_BACKGROUND_CHARS, type CardStyle } from "@/lib/members";
+import { BACKGROUND_MAX_PX, EMBLEMS, FRAMES, MAX_BACKGROUND_CHARS, MAX_BIO, cleanBio, type CardStyle } from "@/lib/members";
 import { compressPhoto } from "@/lib/image";
 import { useApp } from "./AppProvider";
 import { CardFace, cardVars } from "./MemberCard";
+import AudioPicker from "./AudioPicker";
 import { ImagePlus, RotateCcw, Save, Trash2 } from "lucide-react";
 
 /** A member edits only their own card (enforced by database rules). */
@@ -17,10 +18,12 @@ export default function Customizer() {
   useEffect(() => { if (member) setDraft(styleOf(member)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [member?.id, saved]);
   if (!member || !draft) return null;
 
-  // `set()` replaces the whole node, so an omitted key is what removes the background.
+  // `update()` (not `set()`) so the clip, which the audio section owns, is never wiped by a card
+  // save. A missing background/bio is written as null, which is what deletes that child.
   const payload = () => {
-    const { background, ...rest } = draft;
-    return background ? { ...rest, background } : rest;
+    const { background, audio, ...rest } = draft;
+    void audio;
+    return { ...rest, background: background ?? null, bio: cleanBio(draft.bio) || null };
   };
   const run = async (op: () => Promise<void>, ok: string) => {
     setBusy(true);
@@ -35,6 +38,7 @@ export default function Customizer() {
   );
 
   return (
+    <>
     <section className="glass panel">
       <h2 className="text-xl font-black">{tr("تخصيص بطاقتي", "Customize my card")}</h2>
       <div className="mt-4 grid items-start gap-6 md:grid-cols-2">
@@ -57,6 +61,19 @@ export default function Customizer() {
               return <button key={x} className="lg lg-sm lg-round" aria-pressed={on} disabled={!on && draft.emblems.length >= 2} onClick={() => setDraft({ ...draft, emblems: on ? draft.emblems.filter((e) => e !== x) : [...draft.emblems, x] })}>{x}</button>;
             })}
           </div>
+          <p className="mt-4 mb-2">{tr("نبذة عنك (البايو)", "Your bio")} — {cleanBio(draft.bio).length}/{MAX_BIO}</p>
+          <textarea
+            className="field"
+            rows={3}
+            maxLength={MAX_BIO}
+            value={draft.bio ?? ""}
+            placeholder={tr("سطرين عنك… يظهرون على بطاقتك وفي بروفايلك.", "A couple of lines about you… they show on your card and profile.")}
+            onChange={(e) => setDraft({ ...draft, bio: e.target.value })}
+          />
+          <p className="muted mt-1 text-xs">
+            {tr("البايو يُحفظ مع البطاقة، ويشوفه كل الزوار، وتقدر تغيّره أو تمسحه وقت ما تريد.",
+                "The bio is saved with the card, everyone sees it, and you can change or clear it whenever you want.")}
+          </p>
           <p className="mt-4 mb-2">{tr("خلفية البطاقة", "Card background")}</p>
           <div className="flex flex-wrap items-center gap-2">
             <label className="lg cursor-pointer">
@@ -91,11 +108,17 @@ export default function Customizer() {
                 "Everyone sees it on your card, and it stays saved until you change or remove it.")}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <button className="lg lg-primary" disabled={busy} data-loading={busy} onClick={() => run(() => set(ref(fbDb(), `memberCustom/${member.id}`), payload()), tr("تم حفظ البطاقة", "Card saved"))}><Save /> {tr("حفظ", "Save")}</button>
-            <button className="lg" disabled={busy} onClick={() => run(async () => { await remove(ref(fbDb(), `memberCustom/${member.id}`)); setDraft(member.style); }, tr("عادت البطاقة للأصل", "Card reset"))}><RotateCcw /> {tr("إعادة الضبط", "Reset")}</button>
+            <button className="lg lg-primary" disabled={busy} data-loading={busy} onClick={() => run(() => update(ref(fbDb(), `memberCustom/${member.id}`), payload()), tr("تم حفظ البطاقة", "Card saved"))}><Save /> {tr("حفظ", "Save")}</button>
+            <button className="lg" disabled={busy} onClick={() => run(async () => {
+              await remove(ref(fbDb(), `memberCustom/${member.id}`));
+              await remove(ref(fbDb(), `memberAudio/${member.id}`)).catch(() => {});
+              setDraft(member.style);
+            }, tr("عادت البطاقة للأصل", "Card reset"))}><RotateCcw /> {tr("إعادة الضبط", "Reset")}</button>
           </div>
         </div>
       </div>
     </section>
+    <div className="mt-6"><AudioPicker memberId={member.id} /></div>
+    </>
   );
 }

@@ -5,6 +5,8 @@ import { useApp } from "@/components/AppProvider";
 import { CardFace, cardVars } from "@/components/MemberCard";
 import Customizer from "@/components/Customizer";
 import { RANKS, memberById } from "@/lib/members";
+import AudioClip from "@/components/AudioClip";
+import { useValue } from "@/lib/hooks";
 import RankBadge from "@/components/streak/RankBadge";
 import { useRankings } from "@/lib/rank";
 import { ArrowLeft, ArrowRight, MessageCircle } from "lucide-react";
@@ -14,6 +16,8 @@ export default function ProfilePage() {
   const { id } = useParams<{ id: string }>();
   const { tr, lang, styleOf, member: me, mode, promptSignIn } = useApp();
   const { messagePlace, streakPlace, streakOf } = useRankings();
+  // an uploaded clip lives in its own node (it is big), so only this profile subscribes to it
+  const { data: clipData } = useValue<string>(`memberAudio/${id}`);
   const m = memberById(id);
   if (!m) return <div className="glass panel text-center">{tr("العضو غير موجود.", "Member not found.")} <Link className="lg" href="/members">{tr("الأعضاء", "Members")}</Link></div>;
   const s = styleOf(m);
@@ -43,6 +47,7 @@ export default function ProfilePage() {
             <span>{[...m.badges, ...s.emblems].join(" ")}</span>
           </div>
           <p className="text-xl font-bold" dir="rtl">«{m.motto}»</p>
+          {s.bio && <p className="profile-bio" dir="auto">{s.bio}</p>}
           <dl className="mt-4">
             {facts.map(([k, v]) => <div className="row justify-between" key={k}><dt className="muted">{k}</dt><dd className="font-bold">{v}</dd></div>)}
           </dl>
@@ -53,6 +58,14 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
+      {s.audio && (
+        <section className="glass panel mt-6">
+          <h2 className="text-xl font-black">{tr("مقطعي المفضّل", "My favourite clip")}</h2>
+          <div className="mt-3">
+            <AudioClip audio={s.audio} src={s.audio.sourceType === "upload" ? clipData ?? null : s.audio.urlOrData ?? null} autoStart />
+          </div>
+        </section>
+      )}
       {me?.id === m.id && <div className="mt-6"><Customizer /></div>}
     </div>
   );

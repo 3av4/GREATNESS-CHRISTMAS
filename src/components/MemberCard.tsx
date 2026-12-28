@@ -80,6 +80,7 @@ export function CardFace({ member, style, transition }: { member: Member; style:
             {member.isOwner && <span className="rank" style={{ background: RANKS.owner.gradient }}>OWNER</span>}
           </div>
           <div className="mt-1 text-sm" dir="rtl">«{member.motto}»</div>
+          {style.bio && <p className="mcard-bio" dir="auto">{style.bio}</p>}
         </div>
       </div>
       <span className={`frame frame-${style.frameStyle}`} />
