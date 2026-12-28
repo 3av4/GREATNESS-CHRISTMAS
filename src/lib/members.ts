@@ -1,6 +1,56 @@
 export type Frame = "neon" | "gold" | "segmented" | "double" | "corner";
 export type Rank = "admin" | "owner" | "member";
 
+/* ---------------------------------------------------------------- *
+ * Bio + favourite clip
+ * Both live in `memberCustom/$mid` (metadata) — the uploaded audio file
+ * itself lives alone in `memberAudio/$mid`, so the card data that every
+ * page subscribes to never carries a few hundred kilobytes of sound.
+ * ---------------------------------------------------------------- */
+export const MAX_BIO = 220;
+/** base64 of a ≤60 s opus clip; must match the `memberAudio` rule. */
+export const MAX_AUDIO_CHARS = 420000;
+export type ClipSeconds = 20 | 30 | 60;
+export const CLIP_LENGTHS: ClipSeconds[] = [20, 30, 60];
+export type AudioSource = "itunes" | "url" | "upload";
+export type MemberAudio = {
+  title: string;
+  artist?: string;
+  sourceType: AudioSource;
+  /** https URL for `itunes` / `url`; uploads keep their bytes in `memberAudio/$mid`. */
+  urlOrData?: string;
+  /** where the clip starts inside the track (seconds) */
+  startSec: number;
+  /** how long it plays before it stops by itself */
+  duration: ClipSeconds;
+};
+
+export const isClipLength = (v: unknown): v is ClipSeconds => v === 20 || v === 30 || v === 60;
+
+export const cleanBio = (v: unknown) =>
+  typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, MAX_BIO) : "";
+
+/** Anything read from the database goes through here before it is used or drawn. */
+export function cleanAudio(v: unknown): MemberAudio | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const a = v as Partial<MemberAudio>;
+  const title = typeof a.title === "string" ? a.title.trim().slice(0, 80) : "";
+  const sourceType: AudioSource | null =
+    a.sourceType === "itunes" || a.sourceType === "url" || a.sourceType === "upload" ? a.sourceType : null;
+  if (!title || !sourceType || !isClipLength(a.duration)) return undefined;
+  const url = typeof a.urlOrData === "string" ? a.urlOrData.trim().slice(0, 600) : "";
+  if (sourceType !== "upload" && !/^https?:\/\//i.test(url)) return undefined;
+  const raw = typeof a.startSec === "number" && Number.isFinite(a.startSec) ? a.startSec : 0;
+  return {
+    title,
+    artist: typeof a.artist === "string" ? a.artist.trim().slice(0, 80) || undefined : undefined,
+    sourceType,
+    urlOrData: sourceType === "upload" ? undefined : url,
+    startSec: Math.round(Math.min(Math.max(raw, 0), 7200) * 10) / 10,
+    duration: a.duration,
+  };
+}
+
 export type CardStyle = {
   cardColor: string;
   borderColor: string;
@@ -9,6 +59,10 @@ export type CardStyle = {
   emblems: string[];
   /** data URL of the member's own card background image (optional). */
   background?: string;
+  /** short text about the member, ≤ 220 characters */
+  bio?: string;
+  /** the clip that plays in his profile */
+  audio?: MemberAudio;
 };
 
 /**
@@ -90,5 +144,7 @@ export function mergeStyle(base: CardStyle, c?: Partial<CardStyle> | null): Card
     frameStyle: FRAMES.some((f) => f.id === c.frameStyle) ? c.frameStyle! : base.frameStyle,
     emblems: Object.values(c.emblems ?? {}).filter((e) => EMBLEMS.includes(e)).slice(0, 2),
     background: isBackgroundImage(c.background) ? c.background : base.background,
+    bio: cleanBio(c.bio) || base.bio,
+    audio: c.audio === null ? undefined : cleanAudio(c.audio) ?? base.audio,
   };
 }

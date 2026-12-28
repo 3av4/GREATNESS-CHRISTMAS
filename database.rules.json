@@ -28,6 +28,33 @@
         "background": {
           ".validate": "newData.isString() && newData.val().length <= 200000 && (newData.val().beginsWith('data:image/png;base64,') || newData.val().beginsWith('data:image/jpeg;base64,') || newData.val().beginsWith('data:image/webp;base64,'))"
         },
+        "bio": {
+          ".validate": "newData.isString() && newData.val().length <= 220"
+        },
+        "audio": {
+          ".validate": "newData.hasChildren(['title','sourceType','startSec','duration']) && newData.child('title').isString() && newData.child('title').val().length <= 80 && (!newData.child('artist').exists() || (newData.child('artist').isString() && newData.child('artist').val().length <= 80)) && newData.child('sourceType').val().matches(/^(itunes|url|upload)$/) && newData.child('startSec').isNumber() && newData.child('startSec').val() >= 0 && newData.child('startSec').val() <= 7200 && newData.child('duration').isNumber() && (newData.child('duration').val() === 20 || newData.child('duration').val() === 30 || newData.child('duration').val() === 60) && ((newData.child('sourceType').val() === 'upload' && !newData.child('urlOrData').exists()) || (newData.child('sourceType').val() !== 'upload' && newData.child('urlOrData').isString() && newData.child('urlOrData').val().length <= 800 && newData.child('urlOrData').val().beginsWith('https://')))",
+          "title": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "artist": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "sourceType": {
+            ".validate": "newData.val().matches(/^(itunes|url|upload)$/)"
+          },
+          "urlOrData": {
+            ".validate": "newData.isString() && newData.val().length <= 800 && newData.val().beginsWith('https://')"
+          },
+          "startSec": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7200"
+          },
+          "duration": {
+            ".validate": "newData.isNumber() && (newData.val() === 20 || newData.val() === 30 || newData.val() === 60)"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "emblems": {
           "0": {
             ".validate": "newData.isString()"
@@ -42,6 +69,13 @@
         "$other": {
           ".validate": false
         }
+      }
+    },
+    "memberAudio": {
+      ".read": true,
+      "$mid": {
+        ".write": "auth != null && auth.token.email === $mid + '@greatness-members.app'",
+        ".validate": "newData.isString() && newData.val().length <= 420000 && (newData.val().beginsWith('data:audio/') || newData.val().beginsWith('data:video/webm') || newData.val().beginsWith('data:application/octet-stream'))"
       }
     },
     "presence": {
