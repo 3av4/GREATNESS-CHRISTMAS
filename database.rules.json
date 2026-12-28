@@ -32,7 +32,7 @@
           ".validate": "newData.isString() && newData.val().length <= 220"
         },
         "audio": {
-          ".validate": "newData.hasChildren(['title','sourceType','startSec','duration']) && newData.child('title').isString() && newData.child('title').val().length <= 80 && (!newData.child('artist').exists() || (newData.child('artist').isString() && newData.child('artist').val().length <= 80)) && newData.child('sourceType').val().matches(/^(itunes|url|upload)$/) && newData.child('startSec').isNumber() && newData.child('startSec').val() >= 0 && newData.child('startSec').val() <= 7200 && newData.child('duration').isNumber() && (newData.child('duration').val() === 20 || newData.child('duration').val() === 30 || newData.child('duration').val() === 60) && ((newData.child('sourceType').val() === 'upload' && !newData.child('urlOrData').exists()) || (newData.child('sourceType').val() !== 'upload' && newData.child('urlOrData').isString() && newData.child('urlOrData').val().length <= 800 && newData.child('urlOrData').val().beginsWith('https://')))",
+          ".validate": "newData.hasChildren(['title','sourceType','startSec','duration']) && newData.child('title').isString() && newData.child('title').val().length <= 80 && (!newData.child('artist').exists() || (newData.child('artist').isString() && newData.child('artist').val().length <= 80)) && newData.child('sourceType').val().matches(/^(audius|itunes|url|upload)$/) && newData.child('startSec').isNumber() && newData.child('startSec').val() >= 0 && newData.child('startSec').val() <= 7200 && newData.child('duration').isNumber() && (newData.child('duration').val() === 20 || newData.child('duration').val() === 30 || newData.child('duration').val() === 60 || newData.child('duration').val() === 90 || newData.child('duration').val() === 120) && ((newData.child('sourceType').val() === 'upload' && !newData.child('urlOrData').exists()) || (newData.child('sourceType').val() !== 'upload' && newData.child('urlOrData').isString() && newData.child('urlOrData').val().length <= 800 && newData.child('urlOrData').val().beginsWith('https://')))",
           "title": {
             ".validate": "newData.isString() && newData.val().length <= 80"
           },
@@ -40,7 +40,7 @@
             ".validate": "newData.isString() && newData.val().length <= 80"
           },
           "sourceType": {
-            ".validate": "newData.val().matches(/^(itunes|url|upload)$/)"
+            ".validate": "newData.val().matches(/^(audius|itunes|url|upload)$/)"
           },
           "urlOrData": {
             ".validate": "newData.isString() && newData.val().length <= 800 && newData.val().beginsWith('https://')"
@@ -52,7 +52,7 @@
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7200"
           },
           "duration": {
-            ".validate": "newData.isNumber() && (newData.val() === 20 || newData.val() === 30 || newData.val() === 60)"
+            ".validate": "newData.isNumber() && (newData.val() === 20 || newData.val() === 30 || newData.val() === 60 || newData.val() === 90 || newData.val() === 120)"
           },
           "$other": {
             ".validate": false

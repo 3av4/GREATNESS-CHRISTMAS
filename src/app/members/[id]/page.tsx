@@ -50,6 +50,7 @@ export default function ProfilePage() {
           {s.bio && (
             <blockquote className="profile-bio" dir="auto">
               <span className="profile-bio-mark" aria-hidden="true">”</span>
+              <span className="profile-bio-label">{tr("نبذة", "About")}</span>
               {s.bio}
             </blockquote>
           )}

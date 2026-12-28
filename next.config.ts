@@ -13,7 +13,7 @@ const CSP = [
   "img-src 'self' data: blob: https:",
   // the favourite clip: an uploaded one is a data: url, a catalogue one is https on apple's cdn
   "media-src 'self' data: blob: https:",
-  "connect-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebaseio.com wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.google-analytics.com https://region1.google-analytics.com https://itunes.apple.com",
+  "connect-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebaseio.com wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.google-analytics.com https://region1.google-analytics.com https://itunes.apple.com https://api.audius.co https://*.audius.co https://discoveryprovider.audius.co",
   "worker-src 'self' blob:",
   "frame-ancestors 'self'",
   "base-uri 'self'",
