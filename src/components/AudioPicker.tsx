@@ -5,8 +5,12 @@ import { ref, remove, set, update } from "firebase/database";
 import { Check, Link2, Loader2, Music, Search, Trash2, Upload, X } from "lucide-react";
 import { fbDb } from "@/lib/firebase";
 import { useValue } from "@/lib/hooks";
-import { CLIP_LENGTHS, type ClipSeconds, type MemberAudio } from "@/lib/members";
-import { clipFile, estimateChars, fmtTime, probeDuration, searchFullTracks, searchTracks, waveBars, type Track } from "@/lib/audio";
+import {
+  CLIP_LENGTHS, MAX_AUDIO_CHARS, MAX_CLIP, MAX_UPLOAD_CLIP, MIN_CLIP,
+  type AudioSource, type MemberAudio,
+} from "@/lib/members";
+import { estimateChars, fmtTime, probeDuration, waveBars, clipFile } from "@/lib/audio";
+import { searchMusic, SOURCE_LABEL, type MusicTrack } from "@/lib/music";
 import { useApp } from "./AppProvider";
 import AudioClip from "./AudioClip";
 import RangeSlider from "./RangeSlider";
@@ -15,7 +19,7 @@ type Cand = {
   title: string;
   artist?: string;
   art?: string;
-  sourceType: "audius" | "itunes" | "url" | "upload";
+  sourceType: AudioSource;
   /** https url for the catalogue / url sources */
   url?: string;
   file?: File;
@@ -26,19 +30,19 @@ type Cand = {
 };
 
 /**
- * The member's favourite clip: search the free catalogue, paste a direct link, or upload a file.
- * Nothing is written until «حفظ المقطع» is pressed, and an uploaded file is cut down to the chosen
- * window and re-encoded small *in the browser* — the rest of the song is never stored.
+ * The member's favourite clip. One search box talks to every catalogue at once (Audius, Jamendo,
+ * Openverse, Apple) and the answers come back as a single list. From there the member keeps the
+ * whole song or takes 20/30/60/90/120 seconds out of any point of it, hears it, and only then saves.
  */
 export default function AudioPicker({ memberId }: { memberId: string }) {
-  const { styleOf, member, tr, toast, reportDbError } = useApp();
+  const { styleOf, member, lang, tr, toast, reportDbError } = useApp();
   const saved = member && member.id === memberId ? styleOf(member).audio : undefined;
   const { data: savedData } = useValue<string>(`memberAudio/${memberId}`);
 
   const [tab, setTab] = useState<"search" | "url" | "upload">("search");
-  const [kind, setKind] = useState<"full" | "preview">("full");
   const [term, setTerm] = useState("");
-  const [results, setResults] = useState<Track[] | null>(null);
+  const [results, setResults] = useState<MusicTrack[] | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchErr, setSearchErr] = useState<"" | "empty" | "failed">("");
   const [url, setUrl] = useState("");
@@ -46,9 +50,10 @@ export default function AudioPicker({ memberId }: { memberId: string }) {
   const [srcDur, setSrcDur] = useState<number | null>(null);
   const [probing, setProbing] = useState(false);
   const [start, setStart] = useState(0);
-  const [wanted, setWanted] = useState<ClipSeconds>(30);
+  const [mode, setMode] = useState<"whole" | number>("whole");
   const [busy, setBusy] = useState(false);
   const [enc, setEnc] = useState(0);
+  const windowRef = useRef<HTMLDivElement>(null);
 
   // free the blob url of an uploaded file when it is replaced or the section goes away
   const blob = useRef<string | null>(null);
@@ -59,8 +64,16 @@ export default function AudioPicker({ memberId }: { memberId: string }) {
     setCand(next);
     setStart(0);
     setSrcDur(next?.dur ?? null);
+    setMode("whole");
     setEnc(0);
   };
+
+  // the window panel can open far below the tap: bring it into view once it is there
+  useEffect(() => {
+    if (!cand) return;
+    const id = setTimeout(() => windowRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
+    return () => clearTimeout(id);
+  }, [cand]);
 
   // how long is the picked source? (the catalogue usually tells us; otherwise we ask the file)
   useEffect(() => {
@@ -75,46 +88,36 @@ export default function AudioPicker({ memberId }: { memberId: string }) {
     return () => { live = false; };
   }, [cand]);
 
-  // quotes inside the panel: what lengths actually fit this track, with room left to slide
-  const options = useMemo<ClipSeconds[]>(() => {
-    if (!srcDur) return CLIP_LENGTHS;
-    const fit = CLIP_LENGTHS.filter((d) => d <= srcDur);
-    // a shorter track still saves a 20 s window; it simply ends with the file
-    return fit.length ? fit : [20 as ClipSeconds];
-  }, [srcDur]);
-
-  useEffect(() => {
-    if (!srcDur) return;
-    const head = options.filter((d) => d <= srcDur - 5);
-    const pick = head.includes(30) ? 30 : head.length ? head[head.length - 1] : options[0];
-    if (pick) setWanted(pick as ClipSeconds);
-    setStart(0);
-  }, [srcDur, options]);
-
-  const len: ClipSeconds = options.includes(wanted) ? wanted : options[options.length - 1] ?? 30;
+  // «the whole song», capped by what can actually be stored for an upload
+  const upload = cand?.sourceType === "upload";
+  const cap = upload ? MAX_UPLOAD_CLIP : MAX_CLIP;
+  const whole = srcDur ? Math.max(MIN_CLIP, Math.min(cap, Math.round(srcDur))) : 60;
+  const len = (() => {
+    if (mode === "whole") return whole;
+    if (!srcDur) return Math.min(mode, cap);
+    return Math.max(MIN_CLIP, Math.min(mode, cap, Math.floor(srcDur)));
+  })();
   const maxStart = srcDur ? Math.max(0, Math.round((srcDur - len) * 2) / 2) : 600;
   useEffect(() => { setStart((s) => Math.min(s, maxStart)); }, [maxStart]);
 
-  const runSearch = async (mode: "full" | "preview" = kind) => {
+  const presets = useMemo(
+    () => CLIP_LENGTHS.filter((d) => d <= cap && (!srcDur || d <= Math.max(MIN_CLIP, srcDur - 2))),
+    [srcDur, cap],
+  );
+
+  const runSearch = async () => {
     if (!term.trim()) return;
     setSearching(true);
     setSearchErr("");
     setResults(null);
+    setFailed([]);
     try {
-      const rows = mode === "full" ? await searchFullTracks(term) : await searchTracks(term);
-      setResults(rows);
-      if (!rows.length) setSearchErr("empty");
+      const { tracks, failed: bad } = await searchMusic(term);
+      setResults(tracks);
+      setFailed(bad);
+      if (!tracks.length) setSearchErr("empty");
     } catch {
       setSearchErr("failed");
-      // the whole-song catalogue can be unreachable: fall back to the 30 s previews by itself
-      if (mode === "full") {
-        try {
-          const rows = await searchTracks(term);
-          setResults(rows);
-          setKind("preview");
-          setSearchErr(rows.length ? "" : "empty");
-        } catch { setSearchErr("failed"); }
-      }
     }
     setSearching(false);
   };
@@ -146,7 +149,8 @@ export default function AudioPicker({ memberId }: { memberId: string }) {
       if (cand.sourceType !== "upload" && cand.url) audio.urlOrData = cand.url;
       let data: string | null = null;
       // uploading: cut + compress in the browser, so only the chosen window is ever stored
-      if (cand.sourceType === "upload" && cand.file) data = await clipFile(cand.file, start, len, setEnc);
+      if (upload && cand.file) data = await clipFile(cand.file, start, len, setEnc);
+      if (data && data.length > MAX_AUDIO_CHARS) throw new Error("too-big");
       await update(ref(fbDb(), `memberCustom/${memberId}`), { audio });
       if (data) await set(ref(fbDb(), `memberAudio/${memberId}`), data);
       else await remove(ref(fbDb(), `memberAudio/${memberId}`)).catch(() => {});
@@ -170,23 +174,22 @@ export default function AudioPicker({ memberId }: { memberId: string }) {
     setBusy(false);
   };
 
-  const previewSrc = cand ? (cand.sourceType === "upload" ? cand.local ?? null : cand.url ?? null) : null;
+  const previewSrc = cand ? (upload ? cand.local ?? null : cand.url ?? null) : null;
   const previewAudio: MemberAudio | null = cand
     ? { ...(cand.art ? { art: cand.art } : {}), title: cand.title, artist: cand.artist, sourceType: cand.sourceType, startSec: start, duration: len }
     : null;
   const strip = srcDur && srcDur > 0 ? Math.min(1, len / srcDur) : 1;
   const stripLeft = srcDur && srcDur > 0 ? Math.min(1 - strip, start / srcDur) : 0;
-  const short = !!srcDur && srcDur < 60;
 
   return (
     <section className="glass panel clip-panel">
       <div className="sec-head">
         <h2 className="text-xl font-black">{tr("مقطعي المفضّل", "My favourite clip")}</h2>
-        {saved && <span className="sec-pill">{saved.duration}s</span>}
+        {saved && <span className="sec-pill">{fmtTime(saved.duration)}</span>}
       </div>
       <p className="muted mt-1 text-xs">
-        {tr("اغنية كاملة تختار منها أي جزء، أو رفع ملف من جهازك — يشتغل داخل بروفايلك وبطاقتك، بدون تحميل ولا روابط خارجية.",
-            "A whole song you can cut any part of, or a file from your device — it plays in your profile and on your card, no downloads, no links out.")}
+        {tr("دوّر أي أغنية، وخذها كاملة أو منها ٢٠/٣٠/٦٠/٩٠/١٢٠ ثانية من أي مكان — تشتغل داخل بروفايلك وبطاقتك.",
+            "Find any song, keep it whole or take 20/30/60/90/120 seconds from anywhere in it — it plays in your profile and on your card.")}
       </p>
 
       {/* what is saved right now */}
@@ -201,29 +204,13 @@ export default function AudioPicker({ memberId }: { memberId: string }) {
 
       <div className="lg-group tabs mt-4" role="tablist">
         <button className="lg lg-sm" role="tab" aria-selected={tab === "search"} aria-pressed={tab === "search"} onClick={() => setTab("search")}><Search size={14} /> {tr("بحث", "Search")}</button>
-        <button className="lg lg-sm" role="tab" aria-selected={tab === "url"} aria-pressed={tab === "url"} onClick={() => setTab("url")}><Link2 size={14} /> {tr("رابط صوتي", "Audio link")}</button>
-        <button className="lg lg-sm" role="tab" aria-selected={tab === "upload"} aria-pressed={tab === "upload"} onClick={() => setTab("upload")}><Upload size={14} /> {tr("رفع ملف", "Upload")}</button>
+        <button className="lg lg-sm" role="tab" aria-selected={tab === "url"} aria-pressed={tab === "url"} onClick={() => setTab("url")}><Link2 size={14} /> {tr("رابط", "Link")}</button>
+        <button className="lg lg-sm" role="tab" aria-selected={tab === "upload"} aria-pressed={tab === "upload"} onClick={() => setTab("upload")}><Upload size={14} /> {tr("رفع", "Upload")}</button>
       </div>
 
       {tab === "search" && (
         <div className="mt-3">
-          <div className="lg-group tabs tabs-soft" role="group" aria-label={tr("نوع البحث", "Search type")}>
-            <button
-              className="lg lg-sm"
-              aria-pressed={kind === "full"}
-              onClick={() => { setKind("full"); setResults(null); setSearchErr(""); }}
-            >
-              {tr("أغاني كاملة", "Whole songs")}
-            </button>
-            <button
-              className="lg lg-sm"
-              aria-pressed={kind === "preview"}
-              onClick={() => { setKind("preview"); setResults(null); setSearchErr(""); }}
-            >
-              {tr("معاينات ٣٠ ثانية", "30 s previews")}
-            </button>
-          </div>
-          <div className="form-row mt-2">
+          <div className="form-row">
             <input
               className="field"
               value={term}
@@ -236,32 +223,40 @@ export default function AudioPicker({ memberId }: { memberId: string }) {
               {searching ? <Loader2 className="spin" size={14} /> : <Search size={14} />} {tr("ابحث", "Search")}
             </button>
           </div>
-          <p className="muted mt-1 text-[.68rem]">
-            {kind === "full"
-              ? tr("أغنية كاملة من مكتبة Audius المجانية — تختار منها أي دقيقة.", "A whole song from the free Audius library — cut any minute of it.")
-              : tr("معاينة iTunes طولها ٣٠ ثانية، فالاختيار محدود بأول نصف دقيقة.", "An iTunes preview is 30 s, so the choice is limited to its first half minute.")}
+          <p className="muted mt-1 text-[.64rem]">
+            {tr("مصادر في نفس الوقت: Audius · Jamendo · Openverse · Apple — وكلها في قائمة واحدة.",
+                "Searched together: Audius · Jamendo · Openverse · Apple — all in one list.")}
           </p>
           {searchErr === "empty" && <p className="muted mt-2 text-xs">{tr("ما لقينا نتائج بهذا الاسم.", "No results for that name.")}</p>}
-          {searchErr === "failed" && <p className="muted mt-2 text-xs">{tr("البحث غير متاح الآن — جرّب «رابط صوتي» أو ارفع ملفًا.", "Search is unavailable right now — try an audio link or upload a file.")}</p>}
+          {searchErr === "failed" && <p className="muted mt-2 text-xs">{tr("المصادر غير متاحة الآن — جرّب «رابط» أو ارفع ملفًا.", "The catalogues are unreachable — try a link or upload a file.")}</p>}
           {results && results.length > 0 && (
-            <ul className="pick-list">
-              {results.map((r) => (
-                <li key={r.id}>
-                  <button
-                    className={`pick-row${cand?.url === r.url ? " is-on" : ""}`}
-                    onClick={() => chooseCand({ title: r.title, artist: r.artist, art: r.art, sourceType: r.kind === "full" ? "audius" : "itunes", url: r.url, dur: r.duration })}
-                  >
-                    {r.art ? <img src={r.art} alt="" width={40} height={40} loading="lazy" /> : <span className="pick-art"><Music size={18} /></span>}
-                    <span className="pick-txt">
-                      <b>{r.title}</b>
-                      <small>{r.artist}{r.duration ? ` · ${fmtTime(r.duration)}` : ""}</small>
-                    </span>
-                    <span className={`pick-kind${r.kind === "full" ? " is-full" : ""}`}>{r.kind === "full" ? tr("كاملة", "Full") : "0:30"}</span>
-                    <Check size={15} className="pick-ok" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className="muted mt-2 text-[.64rem]">
+                {tr(`${results.length} نتيجة`, `${results.length} results`)}
+                {failed.length > 0 && ` · ${tr(`تعذّر: ${failed.join(" ")}`, `unreachable: ${failed.join(" ")}`)}`}
+              </p>
+              <ul className="pick-list">
+                {results.map((r) => (
+                  <li key={r.id}>
+                    <button
+                      className={`pick-row${cand?.url === r.url ? " is-on" : ""}`}
+                      onClick={() => chooseCand({
+                        title: r.title, artist: r.artist, art: r.art,
+                        sourceType: r.source, url: r.url, dur: r.duration,
+                      })}
+                    >
+                      {r.art ? <img src={r.art} alt="" width={40} height={40} loading="lazy" /> : <span className="pick-art"><Music size={18} /></span>}
+                      <span className="pick-txt">
+                        <b>{r.title}</b>
+                        <small>{r.artist}{r.duration ? ` · ${fmtTime(r.duration)}` : ""}</small>
+                      </span>
+                      <span className="pick-src" data-src={r.source}>{SOURCE_LABEL[r.source]?.[lang] ?? r.source}</span>
+                      <Check size={15} className="pick-ok" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </div>
       )}
@@ -299,15 +294,15 @@ export default function AudioPicker({ memberId }: { memberId: string }) {
             />
           </label>
           <p className="muted mt-1 text-xs">
-            {tr("الملف ينقصّ وينضغط في متصفحك على قدر المدة المختارة بس، والباقي ما ينحفظ أبدًا.",
-                "The file is cut and compressed in your browser to the chosen length only; the rest is never stored.")}
+            {tr("الملف ينقصّ وينضغط في متصفحك — أقصى مدة للرفع دقيقتان حتى يبقى الحجم مقبولًا.",
+                "The file is cut and compressed in your browser — an upload is capped at two minutes so it stays small.")}
           </p>
         </div>
       )}
 
-      {/* the window: length + start point + preview */}
+      {/* the window: whole song or a piece of it */}
       {cand && previewAudio && (
-        <div className="pick-window">
+        <div className="pick-window" ref={windowRef}>
           <div className="pick-head">
             {cand.art ? <img src={cand.art} alt="" width={42} height={42} /> : <span className="pick-art"><Music size={18} /></span>}
             <div className="pick-txt">
@@ -328,43 +323,46 @@ export default function AudioPicker({ memberId }: { memberId: string }) {
             </div>
           ) : (
             <p className="muted mt-2 text-[.7rem]">
-              {probing ? tr("نقرأ طول الأغنية…", "Reading the track length…") : tr("ما قدرنا نقرأ طول الأغنية — منزلق البداية شغّال تقديريًا.", "Could not read the track length — the start slider is a rough estimate.")}
+              {probing ? tr("نقرأ طول الأغنية…", "Reading the track length…") : tr("ما قدرنا نقرأ الطول — منزلق البداية تقديري.", "Could not read the length — the start slider is a rough estimate.")}
             </p>
           )}
 
-          <p className="pick-label">{tr("مدة المقطع", "Clip length")}</p>
-          <div className="lg-group tabs tabs-soft">
-            {options.map((d) => (
-              <button key={d} className="lg lg-sm" aria-pressed={len === d} onClick={() => setWanted(d)}>{d}s</button>
+          <p className="pick-label">{tr("شو تحب تحط؟", "What do you want to keep?")}</p>
+          <div className="lg-group tabs tabs-soft tabs-wrap">
+            <button className="lg lg-sm" aria-pressed={mode === "whole"} onClick={() => setMode("whole")}>
+              {cand.sourceType === "itunes" ? tr("المعاينة كاملة", "Whole preview") : tr("الأغنية كاملة", "Whole song")}
+              {srcDur ? ` · ${fmtTime(whole)}` : ""}
+            </button>
+            {presets.map((d) => (
+              <button key={d} className="lg lg-sm" aria-pressed={mode === d} onClick={() => setMode(d)}>{d}s</button>
             ))}
           </div>
-          {short && (
-            <p className="muted mt-1 text-[.68rem]">
-              {tr(`طول المقطع ${fmtTime(srcDur!)}+ — للسماح بمدة أطول اختر «أغاني كاملة» أو ارفع الملف.`,
-                  `Source is only ${fmtTime(srcDur!)} — for longer clips pick «whole songs» or upload the file.`)}
+          {upload && srcDur && srcDur > MAX_UPLOAD_CLIP && (
+            <p className="muted mt-1 text-[.66rem]">
+              {tr("الرفع محدود بدقيقتين — للطول الكامل اختر من المكتبة.", "Uploads stop at two minutes — pick from the catalogue for the full length.")}
             </p>
           )}
 
-          <p className="pick-label">
-            {tr("نقطة البداية", "Start point")} · <b className="tabular-nums" dir="ltr">{fmtTime(start)}</b>
-            {srcDur && <span className="muted"> — {tr("يشتغل", "plays")} <span dir="ltr">{fmtTime(start)} → {fmtTime(start + len)}</span></span>}
-          </p>
-          <RangeSlider
-            value={Math.min(start, maxStart)}
-            max={maxStart}
-            step={0.5}
-            label={tr("نقطة البداية", "Start point")}
-            onChange={setStart}
-            disabled={maxStart <= 0}
-            ticks={4}
-            hint={
-              maxStart <= 0
-                ? tr("الأغنية أقصر من المدة المختارة، فالمقطع يبدأ من أولها.", "The track is shorter than the clip, so it starts at the top.")
-                : srcDur
-                  ? tr("اسحب بإصبعك لأي جزء من الأغنية.", "Drag with your finger to any part of the song.")
-                  : undefined
-            }
-          />
+          {mode !== "whole" && (
+            <>
+              <p className="pick-label">
+                {tr("من وين يبدأ؟", "Where does it start?")} · <b className="tabular-nums" dir="ltr">{fmtTime(start)}</b>
+                {srcDur && <span className="muted"> — <span dir="ltr">{fmtTime(start)} → {fmtTime(start + len)}</span></span>}
+              </p>
+              <RangeSlider
+                value={Math.min(start, maxStart)}
+                max={maxStart}
+                step={0.5}
+                label={tr("نقطة البداية", "Start point")}
+                onChange={setStart}
+                disabled={maxStart <= 0}
+                ticks={4}
+                hint={maxStart <= 0
+                  ? tr("الأغنية أقصر من المدة المختارة.", "The track is shorter than that.")
+                  : tr("اسحب بإصبعك لأي جزء من الأغنية.", "Drag with your finger to any part.")}
+              />
+            </>
+          )}
 
           <AudioClip audio={previewAudio} src={previewSrc} compact />
 
@@ -374,16 +372,16 @@ export default function AudioPicker({ memberId }: { memberId: string }) {
             </button>
             <button className="lg" disabled={busy} onClick={() => chooseCand(null)}>{tr("إلغاء", "Cancel")}</button>
           </div>
-          {busy && cand.sourceType === "upload" && (
+          {busy && upload && (
             <div className="enc">
               <span className="enc-bar"><i style={{ width: `${Math.round(enc * 100)}%` }} /></span>
               <span className="muted text-[.66rem]">
-                {tr(`نقصّ ونضغط: ${Math.round(enc * 100)}% — خلال ${Math.max(1, Math.ceil(len * (1 - enc)))} ثانية`,
-                    `Cutting and compressing: ${Math.round(enc * 100)}% — about ${Math.max(1, Math.ceil(len * (1 - enc)))}s left`)}
+                {tr(`نقصّ ونضغط: ${Math.round(enc * 100)}% — باقي ${Math.max(1, Math.ceil(len * (1 - enc)))} ثانية`,
+                    `Cutting and compressing: ${Math.round(enc * 100)}% — ${Math.max(1, Math.ceil(len * (1 - enc)))}s left`)}
               </span>
             </div>
           )}
-          {!busy && cand.sourceType === "upload" && (
+          {!busy && upload && (
             <p className="muted mt-1 text-[.64rem]">
               {tr(`الحجم المتوقع ~${Math.round(estimateChars(len) / 1024)} كيلوبايت بعد الضغط.`, `About ${Math.round(estimateChars(len) / 1024)} KB after compression.`)}
             </p>

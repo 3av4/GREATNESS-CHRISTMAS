@@ -11,9 +11,17 @@ export const MAX_BIO = 220;
 /** base64 of a ≤60 s opus clip; must match the `memberAudio` rule. */
 export const MAX_AUDIO_CHARS = 420000;
 export type ClipSeconds = 20 | 30 | 60 | 90 | 120;
+/** the ready-made lengths offered in the picker, next to «the whole song» */
 export const CLIP_LENGTHS: ClipSeconds[] = [20, 30, 60, 90, 120];
-/** `audius` is a whole song from the free catalogue, `itunes` is a 30 s preview, `url`/`upload` speak for themselves */
-export type AudioSource = "audius" | "itunes" | "url" | "upload";
+/** anything between these two is a legal clip, so a whole song can be stored as one */
+export const MIN_CLIP = 10;
+export const MAX_CLIP = 900;
+/** how long an uploaded file may be cut down to (it is compressed into the database) */
+export const MAX_UPLOAD_CLIP = 120;
+/** `audius`/`jamendo`/`openverse` stream whole songs, `itunes` is a 30 s preview, `url`/`upload` speak for themselves */
+export type AudioSource = "audius" | "jamendo" | "openverse" | "itunes" | "url" | "upload";
+export const isAudioSource = (v: unknown): v is AudioSource =>
+  v === "audius" || v === "jamendo" || v === "openverse" || v === "itunes" || v === "url" || v === "upload";
 export type MemberAudio = {
   title: string;
   artist?: string;
@@ -24,12 +32,15 @@ export type MemberAudio = {
   art?: string;
   /** where the clip starts inside the track (seconds) */
   startSec: number;
-  /** how long it plays before it stops by itself */
-  duration: ClipSeconds;
+  /** how long it plays before it stops by itself — a preset (20/30/60/90/120) or a whole song */
+  duration: number;
 };
 
 export const isClipLength = (v: unknown): v is ClipSeconds =>
   v === 20 || v === 30 || v === 60 || v === 90 || v === 120;
+
+export const isClipDuration = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v >= MIN_CLIP && v <= MAX_CLIP;
 
 export const cleanBio = (v: unknown) =>
   typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, MAX_BIO) : "";
@@ -39,11 +50,8 @@ export function cleanAudio(v: unknown): MemberAudio | undefined {
   if (!v || typeof v !== "object") return undefined;
   const a = v as Partial<MemberAudio>;
   const title = typeof a.title === "string" ? a.title.trim().slice(0, 80) : "";
-  const sourceType: AudioSource | null =
-    a.sourceType === "audius" || a.sourceType === "itunes" || a.sourceType === "url" || a.sourceType === "upload"
-      ? a.sourceType
-      : null;
-  if (!title || !sourceType || !isClipLength(a.duration)) return undefined;
+  const sourceType: AudioSource | null = isAudioSource(a.sourceType) ? a.sourceType : null;
+  if (!title || !sourceType || !isClipDuration(a.duration)) return undefined;
   const url = typeof a.urlOrData === "string" ? a.urlOrData.trim().slice(0, 600) : "";
   if (sourceType !== "upload" && !/^https?:\/\//i.test(url)) return undefined;
   const raw = typeof a.startSec === "number" && Number.isFinite(a.startSec) ? a.startSec : 0;
@@ -55,7 +63,7 @@ export function cleanAudio(v: unknown): MemberAudio | undefined {
     urlOrData: sourceType === "upload" ? undefined : url,
     art,
     startSec: Math.round(Math.min(Math.max(raw, 0), 7200) * 10) / 10,
-    duration: a.duration,
+    duration: Math.round(Math.min(Math.max(a.duration, MIN_CLIP), MAX_CLIP)),
   };
 }
 

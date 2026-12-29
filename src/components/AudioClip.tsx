@@ -68,7 +68,7 @@ export default function AudioClip({ audio, src, compact = false, autoStart = fal
       <ClipWave seed={`${audio.title}|${audio.artist ?? ""}`} pct={pct} onSeek={playable ? seek : undefined} small={compact} />
       <div className="clip-foot">
         <span className="clip-time" dir="ltr">{fmtTime(pos)} / {fmtTime(audio.duration)}</span>
-        <span className="clip-tag">{audio.duration}s</span>
+        <span className="clip-tag">{fmtTime(audio.duration)}</span>
         {(!playable || failed) && (
           <span className="clip-err">
             {failed ? tr("تعذّر التشغيل على هذا الجهاز", "Can't play on this device") : tr("المقطع غير متاح", "Clip unavailable")}
