@@ -648,7 +648,19 @@ html[data-locked] body { overflow: hidden; }
 .enc-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #a5f4ff, #00a8ff); transition: width .2s linear; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.pick-list { display: grid; gap: 6px; margin-top: 10px; }
+.tabs-wrap { flex-wrap: wrap; }
+.tabs-wrap .lg { flex: 0 1 auto; }
+.pick-src { flex: none; font-size: .58rem; font-weight: 800; letter-spacing: .02em; padding: 2px 7px;
+  border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, .06); opacity: .9; }
+.pick-src[data-src="audius"] { border-color: rgba(160, 130, 255, .6); background: rgba(120, 90, 255, .24); }
+.pick-src[data-src="jamendo"] { border-color: rgba(0, 210, 150, .6); background: rgba(0, 180, 120, .24); }
+.pick-src[data-src="openverse"] { border-color: rgba(255, 175, 70, .6); background: rgba(255, 150, 40, .22); }
+.pick-src[data-src="itunes"] { border-color: rgba(205, 215, 230, .55); background: rgba(205, 215, 230, .16); }
+/* the list scrolls inside itself, so a long answer never pushes the save button off the screen */
+.pick-list { display: grid; gap: 6px; margin-top: 10px; max-height: min(46vh, 360px);
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-inline-end: 2px; }
+.pick-window { scroll-margin-block: 90px; }
+
 .pick-row { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 6px 9px; border-radius: 15px;
   border: 1px solid var(--line); background: rgba(3, 12, 30, .34); color: inherit; font: inherit; text-align: start; cursor: pointer;
   transition: background .2s, border-color .2s, transform .3s var(--spring); animation: pickIn .32s var(--spring) both; }
@@ -727,6 +739,10 @@ input[type="range"] { accent-color: #00a8ff; }
   .rs { height: 46px; }
   .rs-knob { width: 32px; height: 32px; margin-inline-start: -16px; margin-top: -16px; }
   .pick-actions .lg { flex: 1 1 auto; justify-content: center; }
+  .tabs-wrap .lg { flex: 1 1 auto; min-width: 64px; }
+  .pick-list { max-height: 42vh; }
+  .pick-head .pick-txt b { font-size: .8rem; }
+  .strip { height: 44px; }
 }
 
 /* ---------- account page ---------- */
