@@ -535,12 +535,6 @@ html[data-locked] body { overflow: hidden; }
 :root[data-theme="light"] .profile-bio { background: linear-gradient(120deg, rgba(0, 168, 255, .12), rgba(255, 255, 255, .66) 60%); }
 .profile-bio-label { display: block; margin-bottom: 4px; font-size: .6rem; font-weight: 900; letter-spacing: .14em;
   text-transform: uppercase; color: rgba(126, 240, 255, .8); }
-.bio-ideas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.bio-idea { padding: 4px 10px; border-radius: 999px; font-size: .66rem; font-weight: 700; cursor: pointer;
-  border: 1px dashed var(--line); background: rgba(0, 168, 255, .08); color: inherit;
-  transition: background .2s, border-color .2s, transform .3s var(--spring); }
-.bio-idea:hover { background: rgba(0, 168, 255, .2); border-color: rgba(0, 200, 255, .6); }
-.bio-idea:active { transform: scale(.95); }
 .profile-bio-mark { position: absolute; inset-inline-end: 10px; top: -6px; font-size: 2.4rem; line-height: 1;
   font-family: Georgia, "Times New Roman", serif; color: rgba(126, 240, 255, .38); pointer-events: none; }
 @keyframes bioIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -694,7 +688,7 @@ html[data-locked] body { overflow: hidden; }
 
 /* ---------- our own range: a finger can actually drag it ---------- */
 .rs-wrap { margin-top: 4px; }
-.rs { position: relative; height: 40px; display: flex; align-items: center; touch-action: none; cursor: pointer;
+.rs { position: relative; height: 40px; margin-inline: 15px; display: flex; align-items: center; touch-action: none; cursor: pointer;
   border-radius: 12px; outline-offset: 3px; -webkit-tap-highlight-color: transparent; }
 .rs::before { content: ""; position: absolute; inset-inline: 0; height: 8px; border-radius: 999px;
   background: rgba(200, 228, 255, .18); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
@@ -740,7 +734,11 @@ input[type="range"] { accent-color: #00a8ff; }
   .rs-knob { width: 32px; height: 32px; margin-inline-start: -16px; margin-top: -16px; }
   .pick-actions .lg { flex: 1 1 auto; justify-content: center; }
   .tabs-wrap .lg { flex: 1 1 auto; min-width: 64px; }
-  .pick-list { max-height: 42vh; }
+  .pick-list { max-height: 34vh; }
+  .pick-row { padding: 5px 8px; gap: 8px; }
+  .pick-row img, .pick-art { width: 34px; height: 34px; }
+  .pick-window { padding: 10px; }
+  .rs { margin-inline: 16px; }
   .pick-head .pick-txt b { font-size: .8rem; }
   .strip { height: 44px; }
 }
