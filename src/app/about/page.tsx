@@ -5,6 +5,7 @@ import Logo from "@/components/Logo";
 import { useApp } from "@/components/AppProvider";
 import { useValue } from "@/lib/hooks";
 import { MEMBERS } from "@/lib/members";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 export default function AboutPage() {
   const { tr, lang } = useApp();
@@ -12,6 +13,10 @@ export default function AboutPage() {
   const custom = lang === "ar" ? data?.aboutAr : data?.aboutEn || data?.aboutAr;
   return (
     <div className="mx-auto max-w-4xl text-center">
+      {/* «عنّا» left the bottom bar, so the page carries its own way home */}
+      <div className="mb-3 flex justify-center">
+        <Link href="/" className="lg lg-sm">{lang === "ar" ? <ArrowRight size={14} /> : <ArrowLeft size={14} />} {tr("الرئيسية", "Home")}</Link>
+      </div>
       <p className="kicker">ABOUT GREATNESS</p>
       <h1 className="title chrome-text">{tr("عن العظمة", "About Greatness")}</h1>
       <div className="my-6 flex justify-center"><Logo names={false} sheen /></div>

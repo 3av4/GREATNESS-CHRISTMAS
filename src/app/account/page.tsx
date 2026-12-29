@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { useApp, type Prefs, type Quality } from "@/components/AppProvider";
 import Customizer from "@/components/Customizer";
@@ -22,6 +22,15 @@ const QUALITIES: [Quality, string, string][] = [
   ["max", "أقصى", "Max"],
   ["normal", "عادي", "Normal"],
   ["low", "منخفض", "Low"],
+];
+
+type AccountTab = "look" | "card" | "notify" | "secure" | "app";
+const TABS: { id: AccountTab; label: [string, string]; icon: ReactNode }[] = [
+  { id: "look", label: ["المظهر", "Look"], icon: <Palette size={13} /> },
+  { id: "card", label: ["بطاقتي", "My card"], icon: <Sparkles size={13} /> },
+  { id: "notify", label: ["الإشعارات", "Alerts"], icon: <BellRing size={13} /> },
+  { id: "secure", label: ["الأمان", "Security"], icon: <KeyRound size={13} /> },
+  { id: "app", label: ["التطبيق", "App"], icon: <MonitorSmartphone size={13} /> },
 ];
 
 function Panel({ id, icon, title, note, children }: { id: string; icon: ReactNode; title: string; note?: string; children: ReactNode }) {
@@ -50,6 +59,17 @@ export default function AccountPage() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
+  const [tab, setTab] = useState<AccountTab>("look");
+
+  // a real tab switch: one section at a time, and the address keeps the choice
+  const go = (t: AccountTab) => {
+    setTab(t);
+    try { history.replaceState(null, "", `#${t}`); } catch { /* ignored */ }
+  };
+  useEffect(() => {
+    const fromHash = location.hash.replace("#", "") as AccountTab;
+    if (TABS.some((t) => t.id === fromHash)) setTab(fromHash);
+  }, []);
 
   const style = member ? styleOf(member) : null;
   const { data: messages } = useValue<number>(member ? `messageCounts/${member.id}` : null);
@@ -168,22 +188,23 @@ export default function AccountPage() {
 
         <div className="acc-hero-actions">
           <Link className="lg lg-sm" href={`/members/${member.id}`}><UserRound size={14} /> {tr("ملفي", "My profile")}</Link>
-          <a className="lg lg-sm" href="#card"><Palette size={14} /> {tr("تخصيص بطاقتي", "Customize")}</a>
+          <button className="lg lg-sm" onClick={() => go("card")}><Palette size={14} /> {tr("تخصيص بطاقتي", "Customize")}</button>
           {isStaff && <Link className="lg lg-sm" href="/admin"><ShieldCheck size={14} /> {tr("الإدارة", "Admin")}</Link>}
           <InstallButton />
         </div>
       </section>
 
-      {/* ── jump rail ── */}
-      <nav className="acc-nav" aria-label={tr("أقسام الحساب", "Account sections")}>
-        <a href="#look"><Palette size={13} /> {tr("المظهر", "Look")}</a>
-        <a href="#card"><Sparkles size={13} /> {tr("بطاقتي", "My card")}</a>
-        <a href="#notify"><BellRing size={13} /> {tr("الإشعارات", "Alerts")}</a>
-        <a href="#secure"><KeyRound size={13} /> {tr("الأمان", "Security")}</a>
-        <a href="#app"><MonitorSmartphone size={13} /> {tr("التطبيق", "App")}</a>
+      {/* ── the sections: one at a time ── */}
+      <nav className="acc-nav" role="tablist" aria-label={tr("أقسام الحساب", "Account sections")}>
+        {TABS.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tab === t.id} className="acc-tab" onClick={() => go(t.id)}>
+            {t.icon} {tr(t.label[0], t.label[1])}
+          </button>
+        ))}
       </nav>
 
-      <Panel id="look" icon={<Palette size={16} />} title={tr("الشكل واللغة", "Look & language")} note={tr("كل ما يخص طريقة عرض الموقع لك وحدك.", "Everything about how the site looks — just for you.")}>
+      <div key={tab} className="tab-pane">
+      {tab === "look" && <Panel id="look" icon={<Palette size={16} />} title={tr("الشكل واللغة", "Look & language")} note={tr("كل ما يخص طريقة عرض الموقع لك وحدك.", "Everything about how the site looks — just for you.")}>
         <div className="acc-row">
           <span className="acc-lbl"><Moon size={14} /> {tr("الثيم", "Theme")}</span>
           <div className="lg-group">
@@ -218,14 +239,14 @@ export default function AccountPage() {
           <label className="toggle"><span><Feather size={14} /> {tr("تساقط الثلج", "Snowfall")}</span><input type="checkbox" checked={prefs.snow} onChange={(e) => setPrefs({ snow: e.target.checked })} /></label>
           <label className="toggle"><span><BellRing size={14} /> {tr("صوت المقدمة", "Intro sound")}</span><input type="checkbox" checked={prefs.sound} onChange={(e) => setPrefs({ sound: e.target.checked })} /></label>
         </div>
-      </Panel>
+      </Panel>}
 
       {/* ── the card + the clip ── */}
-      <div id="card" className="acc-anchor acc-embed">
+      {tab === "card" && <div id="card" className="acc-anchor acc-embed">
         <Customizer />
-      </div>
+      </div>}
 
-      <Panel id="notify" icon={<BellRing size={16} />} title={tr("الإشعارات", "Notifications")} note={tr("اختر ما يصلك، والباقي يبقى صامتًا.", "Choose what reaches you; the rest stays quiet.")}>
+      {tab === "notify" && <Panel id="notify" icon={<BellRing size={16} />} title={tr("الإشعارات", "Notifications")} note={tr("اختر ما يصلك، والباقي يبقى صامتًا.", "Choose what reaches you; the rest stays quiet.")}>
         <div className="acc-row">
           <span className="acc-lbl">{tr("الكل", "Everything")}</span>
           <label className="toggle m-0 border-0 p-0"><input type="checkbox" checked={allNotify} onChange={(e) => setAllNotify(e.target.checked)} /></label>
@@ -239,9 +260,9 @@ export default function AccountPage() {
           ))}
         </div>
         <button className="lg lg-primary mt-3" onClick={push}><BellRing size={15} /> {tr("تفعيل / تحديث إشعارات الدفع", "Enable / update push")}</button>
-      </Panel>
+      </Panel>}
 
-      <Panel id="secure" icon={<KeyRound size={16} />} title={tr("الأمان", "Security")} note={tr("كلمة المرور الأولية هي معرّفك؛ غيّرها لتحمي حسابك.", "Your first password is your ID — change it to protect the account.")}>
+      {tab === "secure" && <Panel id="secure" icon={<KeyRound size={16} />} title={tr("الأمان", "Security")} note={tr("كلمة المرور الأولية هي معرّفك؛ غيّرها لتحمي حسابك.", "Your first password is your ID — change it to protect the account.")}>
         {cur === member.id && <p className="acc-warn">{tr("أنت ما زلت على كلمة المرور الأولية.", "You are still using the initial password.")}</p>}
         <form onSubmit={changePassword} className="acc-form">
           <div className="acc-field">
@@ -266,9 +287,9 @@ export default function AccountPage() {
             </span>
           )}
         </div>
-      </Panel>
+      </Panel>}
 
-      <Panel id="app" icon={<MonitorSmartphone size={16} />} title={tr("التطبيق", "The app")} note={tr("ثبّت الموقع على شاشتك، وحدّثه متى شئت.", "Install the site on your home screen and refresh it whenever you like.")}>
+      {tab === "app" && <Panel id="app" icon={<MonitorSmartphone size={16} />} title={tr("التطبيق", "The app")} note={tr("ثبّت الموقع على شاشتك، وحدّثه متى شئت.", "Install the site on your home screen and refresh it whenever you like.")}>
         <div className="acc-row">
           <span className="acc-lbl">{tr("تثبيت على الشاشة", "Install on home screen")}</span>
           <InstallButton />
@@ -282,7 +303,8 @@ export default function AccountPage() {
           <button className="lg lg-sm" onClick={hardReload}>{tr("امسح الكاش وأعد التحميل", "Clear cache & reload")}</button>
         </div>
         <p className="muted mt-2 text-[.66rem]">{tr("لو ظهرت لك نسخة قديمة بعد تحديث، استخدم الزر أعلاه.", "If an update leaves you on an old copy, use the button above.")}</p>
-      </Panel>
+      </Panel>}
+      </div>
     </div>
   );
 }
