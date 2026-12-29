@@ -799,20 +799,40 @@ input[type="range"] { accent-color: #00a8ff; }
 .rk-stat b { font-size: 1.3rem; font-weight: 900; line-height: 1; }
 .rk-stat span { font-size: .62rem; color: var(--muted); text-align: center; line-height: 1.25; }
 .rk-nav { position: sticky; top: calc(env(safe-area-inset-top) + 58px); z-index: 30; margin-top: 2px; }
-.rk-cards { display: grid; gap: 10px; margin-top: 16px; }
-.rk-card { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.rk-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.rk-card { display: grid; justify-items: center; gap: 4px; padding: 11px 8px; text-align: center; }
+.rk-card .muted { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rk-card-ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 11px; color: #04121f;
   background: linear-gradient(150deg, #a5f4ff, #00a8ff 60%, #0057ff); box-shadow: 0 6px 16px rgba(0, 150, 255, .32); }
 .rk-card-num { font-size: 1.8rem; font-weight: 900; line-height: 1; }
 .rk-card-lbl { font-size: .72rem; font-weight: 800; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .section-head h2 { display: flex; align-items: center; gap: 7px; font-size: 1.12rem; font-weight: 900; }
-@media (min-width: 700px) { .rk-cards { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 420px) {
   .rk-stat b { font-size: 1.05rem; }
   .rk-stat span { font-size: .56rem; }
-  .rk-card-num { font-size: 1.5rem; }
+  .rk-card { padding: 10px 6px; }
+  .rk-card-num { font-size: 1.35rem; }
+  .rk-card-lbl { font-size: .62rem; }
+  .rk-card-ico { width: 28px; height: 28px; border-radius: 9px; }
 }
+
+/*
+ * Nothing may widen the page again. A grid or flex child defaults to `min-width:auto`, so a
+ * horizontally scrollable strip inside one (the stage ladder, the song list) used to stretch the
+ * whole layout to its content and get clipped by the phone. These children may now shrink, and the
+ * strips scroll inside themselves.
+ */
+.rk, .acc, .tab-pane, .acc-embed, .clip-panel, .pick-window,
+.rk > *, .acc > *, .rk-stat, .rk-card,
+.pick-list, .pick-list > li, .pick-row, .pick-txt, .pick-txt b, .pick-txt small,
+.stage-row, .stage-card, .top-pair, .streak-card { min-width: 0; }
+.rk, .acc, .tab-pane, .clip-panel { max-width: 100%; }
+.stage-row { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.stage-card { scroll-snap-align: start; }
+.pick-list { max-width: 100%; overflow: auto; }
+.pick-row { max-width: 100%; }
+.pick-txt b, .pick-txt small { max-width: 100%; }
 
 .acc-panel { padding: 16px 18px; border-radius: 24px; }
 .acc-phead { display: flex; align-items: center; gap: 11px; }
