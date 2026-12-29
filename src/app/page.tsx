@@ -4,7 +4,7 @@ import Logo from "@/components/Logo";
 import InstallButton from "@/components/InstallButton";
 import { useApp } from "@/components/AppProvider";
 import { useNews } from "@/lib/news";
-import { Pin, Users } from "lucide-react";
+import { Info, Pin, Users } from "lucide-react";
 
 export default function Home() {
   const { tr } = useApp();
@@ -20,6 +20,7 @@ export default function Home() {
           <Link href="/members" className="lg lg-primary"><Users /> {tr("اكتشف الأعضاء", "Discover the members")}</Link>
           <Link href="/news" className="lg">{tr("ادخل إلى أخبار العظمة", "Enter Greatness News")}</Link>
           <InstallButton />
+          <Link href="/about" className="lg lg-sm self-center"><Info size={14} /> {tr("عنّا", "About")}</Link>
         </div>
       </section>
       <section className="mx-auto mt-10 max-w-5xl">

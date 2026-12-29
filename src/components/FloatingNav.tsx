@@ -11,13 +11,12 @@ const I = ({ d }: { d: string }) => (
 const ICONS = {
   home: "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10",
   members: "M16 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9.5 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7M17 4a3.5 3.5 0 010 6M21 19v-1a4 4 0 00-3-3.8",
-  about: "M12 2l2 7 7-2-5 5 5 5-7-2-2 7-2-7-7 2 5-5-5-5 7 2z",
   news: "M4 5h13v14H5a1 1 0 01-1-1zM17 9h3v9a1 1 0 01-1 1h-2M7 9h7M7 13h7M7 16h4",
   chat: "M21 12a8 8 0 01-8 8H4l2-3a8 8 0 1115-5zM8 11h8M8 14h5",
   account: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
   admin: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",
   bell: "M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4",
-  streak: "M12 2c2.6 3.2 4 5.6 4 8a4 4 0 01-8 0c0-1.2.4-2.2 1-3.2.2 1.2.8 2 1.6 2.4C10.6 6.7 11 4.2 12 2zM7.5 13.5c-.6 1-1 2-1 3a5.5 5.5 0 0011 0c0-1.4-.6-2.7-1.5-3.8",
+  ranking: "M7.5 4h9v5.2a4.5 4.5 0 01-9 0zM7.5 5.2H4.6v1.6a3 3 0 002.9 3M16.5 5.2h2.9v1.6a3 3 0 01-2.9 3M12 13.7v4.6M8.4 20h7.2",
 };
 
 export default function FloatingNav() {
@@ -46,10 +45,9 @@ export default function FloatingNav() {
   const items = [
     { href: "/", icon: "home", label: tr("الرئيسية", "Home") },
     { href: "/members", icon: "members", label: tr("الأعضاء", "Members") },
-    ...(mode !== "offline" ? [{ href: "/about", icon: "about", label: tr("عنّا", "About") }] : []),
     { href: "/news", icon: "news", label: tr("الأخبار", "News") },
     ...(mode !== "offline" ? [{ href: "/chat", icon: "chat", label: tr("الشات", "Chat") }] : []),
-    { href: "/streak", icon: "streak", label: tr("الترتيب", "Ranking") },
+    { href: "/streak", icon: "ranking", label: tr("الترتيب", "Ranking") },
     ...(mode === "member" ? [{ href: "/account", icon: "account", label: tr("حسابي", "Account") }] : []),
     ...(isStaff ? [{ href: "/admin", icon: "admin", label: tr("الإدارة", "Admin"), desktop: true }] : []),
     ...(mode !== "member" ? [{ href: "/gate", icon: "account", label: tr("دخول", "Sign in") }] : []),
