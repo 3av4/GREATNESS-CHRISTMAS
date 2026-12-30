@@ -309,7 +309,7 @@ function MessageRow({ m, n, i, best, grown, lang, label, place }: { m: (typeof M
   const value = useCountUp(n);
   const pct = Math.max(2, Math.round((n / best) * 100));
   return (
-    <div className="board-row" data-top={place || undefined} style={{ animationDelay: `${i * 70}ms` }}>
+    <div className="board-row" data-top={place || undefined} style={{ animationDelay: `${Math.min(i, 8) * 28}ms` }}>
       <span className="medal" data-top={place || undefined}>{i + 1}</span>
       <Avatar id={m.id} size={40} />
       <span className="board-who">

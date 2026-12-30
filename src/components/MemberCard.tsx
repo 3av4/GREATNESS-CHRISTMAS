@@ -129,7 +129,7 @@ export default function MemberCard({ member }: { member: Member }) {
     doc.startViewTransition(() => new Promise<void>((resolve) => {
       const started = Date.now();
       const wait = () => {
-        if (document.querySelector("[data-profile]") || Date.now() - started > 1500) resolve();
+        if (document.querySelector("[data-profile]") || Date.now() - started > 600) resolve();
         else setTimeout(wait, 16);
       };
       router.push(href);
@@ -137,8 +137,21 @@ export default function MemberCard({ member }: { member: Member }) {
     }));
   };
 
+  // the route is asked for before the tap lands, so the shared-element transition has nothing to wait on
+  const warm = () => router.prefetch(`/members/${member.id}`);
+
   return (
-    <a href={`/members/${member.id}`} className="mcard" style={cardVars(style)} onClick={open} onPointerMove={tilt} onPointerLeave={reset}>
+    <a
+      href={`/members/${member.id}`}
+      className="mcard"
+      style={cardVars(style)}
+      onClick={open}
+      onPointerEnter={warm}
+      onPointerDown={warm}
+      onFocus={warm}
+      onPointerMove={tilt}
+      onPointerLeave={reset}
+    >
       <CardFace member={member} style={style} />
     </a>
   );
