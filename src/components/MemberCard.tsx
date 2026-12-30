@@ -7,7 +7,7 @@ import { useApp } from "./AppProvider";
 import { Snow } from "./world/WinterWorld";
 import { ClipChip, ClipLabel } from "./AudioClip";
 
-export function Portrait({ member, transition }: { member: Member; transition?: boolean }) {
+export function Portrait({ member }: { member: Member }) {
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
   const { tr } = useApp();
@@ -15,20 +15,19 @@ export function Portrait({ member, transition }: { member: Member; transition?: 
     // the image may have failed before hydration attached onError
     if (ref.current?.complete && !ref.current.naturalWidth) setFailed(true);
   }, []);
-  const style: CSSProperties = transition ? { viewTransitionName: "portrait" } : {};
   if (failed) {
     return (
-      <div className="portrait-ph" style={style} data-portrait role="img" aria-label={member.nick}>
+      <div className="portrait-ph" data-portrait role="img" aria-label={member.nick}>
         <img src="/brand/star.webp" alt="" aria-hidden="true" />
         <b aria-hidden="true">{member.nick.trim().slice(0, 1)}</b>
         <span className="sr-only">{tr("الصورة غير متاحة", "Portrait unavailable")}</span>
       </div>
     );
   }
-  return <img ref={ref} className="portrait" src={member.image} alt={member.nick} onError={() => setFailed(true)} style={style} data-portrait />;
+  return <img ref={ref} className="portrait" src={member.image} alt={member.nick} onError={() => setFailed(true)} data-portrait />;
 }
 
-export function CardFace({ member, style, transition }: { member: Member; style: CardStyle; transition?: boolean }) {
+export function CardFace({ member, style }: { member: Member; style: CardStyle }) {
   const { lang, tr, toast } = useApp();
   const rank = RANKS[member.rank];
   // the owner's mark: a golden 11 beside his name. It answers once, then the answer is gone.
@@ -43,7 +42,7 @@ export function CardFace({ member, style, transition }: { member: Member; style:
           </>
         )}
         <Snow count={9} />
-        <div className="mcard-portrait"><Portrait member={member} transition={transition} /></div>
+        <div className="mcard-portrait"><Portrait member={member} /></div>
         <span className="sweep" />
         <span className="frost a" />
         <span className="frost b" />
@@ -117,7 +116,7 @@ export default function MemberCard({ member }: { member: Member }) {
     e.currentTarget.style.setProperty("--ry", "0deg");
   };
 
-  // the shared portrait + iOS push are handled by the global link transition (lib/pageTransition)
+  // Next.js owns navigation; the page has one short entrance animation.
   const open = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();

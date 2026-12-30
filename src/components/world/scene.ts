@@ -348,7 +348,8 @@ export async function createWorld(host: HTMLElement, onLost: () => void, opts: W
     q.applyFog = false;
     return q;
   };
-  const fogs = [0, 1, 2, 3].map((i) => sheet("fog" + i, "#3f7fb5", 0.3, 50, 9, new V(-30 + i * 20, -4.2, 6 + i * 8)));
+  const fogColors = ["#3f7fb5", "#286fc4", "#5a4fb5", "#1b9bc4"];
+  const fogs = fogColors.map((color, i) => sheet("fog" + i, color, 0.26 + i * 0.02, 50, 9, new V(-30 + i * 20, -4.2, 6 + i * 8)));
   const shafts = [-1, 1].map((s) => {
     const q = sheet("shaft" + s, "#2a8cff", 0.28, 7, 46, new V(s * 13, 8, 24), true);
     q.rotation.z = s * 0.45;
@@ -577,7 +578,7 @@ export async function createWorld(host: HTMLElement, onLost: () => void, opts: W
     px += (tx - px) * 0.04;
     py += (ty - py) * 0.04;
     skyMat.setFloat("time", time);
-    skyMat.setFloat("power", mode === "intro" ? 0.2 + smooth(2, 7, introT) * 0.9 : mode === "ambient" ? 0.7 : 1);
+    skyMat.setFloat("power", mode === "intro" ? 0.2 + smooth(2, 7, introT) * 0.9 : mode === "home" ? 1.15 : mode === "gate" ? 0.9 : 0.8);
     starMats.forEach((m) => m.setFloat("time", time));
     fogs.forEach((f, i) => { f.position.x = ((((-30 + i * 20 + time * (0.5 + i * 0.12)) + 45) % 90) - 45); });
     shafts.forEach((s, i) => { s.visibility = 0.75 + Math.sin(time * 0.5 + i * 2) * 0.25; });
@@ -662,8 +663,10 @@ export async function createWorld(host: HTMLElement, onLost: () => void, opts: W
     } else {
       const scroll = Math.min(scrollY / innerHeight, 1.5);
       const z = mode === "gate" ? -15 : -19;
-      camera.position.set(px * 3 + Math.sin(time * 0.08) * 0.6, 1.4 - py * 1.4 - scroll * 1.2, z + scroll * 3);
-      camera.setTarget(new V(px * 0.6, 2.2 - scroll, 14));
+      // A very slow ambient drift gives the world depth without moving the content or costing React renders.
+      const drift = motion ? Math.sin(time * 0.16) * 0.45 : 0;
+      camera.position.set(px * 3 + drift + Math.sin(time * 0.08) * 0.6, 1.4 - py * 1.4 - scroll * 1.2, z + scroll * 3);
+      camera.setTarget(new V(px * 0.6 + drift * 0.25, 2.2 - scroll, 14));
     }
   };
 

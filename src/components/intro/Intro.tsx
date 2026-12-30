@@ -84,9 +84,8 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
   const reveal = ramp(19.3, 20.6, t);
   const out = ramp(23.6, DURATION, t);
   const word = ramp(15, 16.4, t);
-  // a straight light sweep reveals the names without drawing a ring around the star
-  const trace = ramp(16.6, 18.9, t);
-  const namesGlow = ramp(18.6, 19.2, t) * (1 - ramp(19.2, 20.4, t));
+  // Restore the original names reveal: a soft fade with the previous circular mask.
+  const names = ramp(16.6, 18.8, t);
   const cssStar = engine === "css" || engine === "loading";
   const motto = "أشخاص اختاروا أن يكونوا عظماء".split(" ");
 
@@ -114,25 +113,18 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
           </div>
         </div>
       )}
-      {/* the sea under the light: the star's own reflection, its beam, and slow water */}
+      {/* A restrained reflection only: no horizon lines, beams or ripples. */}
       <div className="intro-sea" aria-hidden="true">
-        <span className="sea-beam" style={{ opacity: 0.12 + 0.42 * ramp(5, 9.5, t) }} />
-        <span className="sea-glow" style={{ opacity: 0.15 + 0.5 * ramp(5, 9, t) }} />
+        <span className="sea-glow" style={{ opacity: 0.08 + 0.22 * ramp(5, 9, t) }} />
         <span
           className="sea-mirror"
           style={{
-            opacity: 0.66 * ramp(5.4, 8.6, t) * (1 - 0.5 * reveal),
-            transform: `translateX(-50%) scale(${0.88 + 0.12 * ramp(5, 13, t)})`,
+            opacity: 0.34 * ramp(5.4, 8.6, t) * (1 - 0.5 * reveal),
+            transform: `translateX(-50%) scale(${0.94 + 0.06 * ramp(5, 13, t)})`,
           }}
         >
           <img src="/brand/star.webp" alt="" />
         </span>
-        <span className="sea-ripples">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <i key={i} style={{ top: `${14 + i * 15}%`, animationDelay: `${i * 0.9}s` }} />
-          ))}
-        </span>
-        <span className="sea-horizon" />
       </div>
       {t > 13 && (
         <div
@@ -156,12 +148,7 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
                 transform: `perspective(600px) translateZ(${(1 - word) * 260}px) rotateX(${(1 - word) * 28}deg)`,
                 filter: `blur(${(1 - word) * 12}px) brightness(${1 + (1 - word) * 1.8})`,
               },
-              names: {
-                opacity: trace > 0 ? 1 : 0,
-                clipPath: trace < 1 ? `inset(0 ${100 - trace * 100}% 0 0)` : undefined,
-                transform: `translateX(${(1 - trace) * -18}px) scale(${0.96 + trace * 0.04})`,
-                filter: `drop-shadow(0 0 ${4 + namesGlow * 14}px rgba(112,232,255,${0.25 + namesGlow * 0.6})) brightness(${1 + namesGlow * 0.6})`,
-              },
+              names: { opacity: names, clipPath: `circle(${names * 75}% at 50% 50%)` },
             }}
           />
         </div>
