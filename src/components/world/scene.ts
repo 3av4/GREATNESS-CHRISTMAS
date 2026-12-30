@@ -440,34 +440,7 @@ export async function createWorld(host: HTMLElement, onLost: () => void, opts: W
     near.colorDead = new B.Color4(0.4, 0.6, 1, 0);
   }
 
-  // impact: an expanding shock ring and a burst of ice shards when the star lands
-  const ringTex = new B.DynamicTexture("shockTex", 256, scene, true);
-  {
-    const g = ringTex.getContext() as CanvasRenderingContext2D;
-    const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    grd.addColorStop(0, "rgba(255,255,255,0)");
-    grd.addColorStop(0.7, "rgba(255,255,255,0)");
-    grd.addColorStop(0.88, "rgba(255,255,255,0.95)");
-    grd.addColorStop(0.93, "rgba(255,255,255,0.35)");
-    grd.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 256, 256);
-    ringTex.update();
-    ringTex.hasAlpha = true;
-  }
-  const shockMat = new B.StandardMaterial("shock", scene);
-  shockMat.disableLighting = true;
-  shockMat.emissiveColor = C3("#9fe8ff");
-  shockMat.opacityTexture = ringTex;
-  shockMat.alphaMode = B.Constants.ALPHA_ADD;
-  shockMat.disableDepthWrite = true;
-  shockMat.backFaceCulling = false;
-  const shock = B.MeshBuilder.CreatePlane("shock", { size: 1 }, scene);
-  shock.material = shockMat;
-  shock.position.set(0, 0.5, 1.5);
-  shock.applyFog = false;
-  shock.setEnabled(false);
-
+  // impact: irregular ice shards and a particle burst, never a drawn shock ring
   const burst = new B.ParticleSystem("burst", quality === "low" ? 120 : [180, 360, 600][tier], scene);
   burst.particleTexture = dot;
   burst.blendMode = B.ParticleSystem.BLENDMODE_ADD;
@@ -521,9 +494,18 @@ export async function createWorld(host: HTMLElement, onLost: () => void, opts: W
     p.position.z = i * 0.055;
     p.alphaIndex = layers - i;
   }
-  const ring = Array.from({ length: 16 }, (_, i) => {
-    const a = (i / 16) * Math.PI * 2;
-    const c = spawnCrystal(new V(Math.cos(a) * 4.6, Math.sin(a) * 4.6 + 0.5, 1), 0.14, 0.7, a - Math.PI / 2, a);
+  // An asymmetric cluster of ice shards. Unlike the old halo, these never form a circle/ring.
+  const shardSeeds = [
+    { x: -3.8, y: 1.8, z: 1, vx: -5.5, vy: 2.8, rz: -0.8, size: 0.7, spin: 0.9 },
+    { x: 3.2, y: 2.4, z: 1.4, vx: 4.8, vy: 3.6, rz: 0.65, size: 0.55, spin: -1.1 },
+    { x: -2.1, y: -1.7, z: 0.8, vx: -3.4, vy: -4.2, rz: 0.35, size: 0.48, spin: 0.7 },
+    { x: 2.8, y: -1.2, z: 1.2, vx: 5.2, vy: -3.1, rz: -0.5, size: 0.62, spin: -0.8 },
+    { x: 0.4, y: 3.5, z: 1.6, vx: 0.8, vy: 5.4, rz: 0.9, size: 0.42, spin: 1.2 },
+    { x: -4.4, y: -0.4, z: 1.1, vx: -6.2, vy: -0.8, rz: -0.25, size: 0.36, spin: -0.6 },
+    { x: 4.5, y: 0.3, z: 0.9, vx: 6.4, vy: 0.6, rz: 0.3, size: 0.4, spin: 0.75 },
+  ];
+  const iceShards = shardSeeds.map((seed, i) => {
+    const c = spawnCrystal(new V(seed.x, seed.y, seed.z), 0.12, seed.size, seed.rz, i * 0.7);
     c.setEnabled(false);
     return c;
   });
@@ -580,8 +562,7 @@ export async function createWorld(host: HTMLElement, onLost: () => void, opts: W
     core.setEnabled(mode === "intro");
     if (near) { if (snowOn && motion) near.start(); else near.stop(); }
     if (mode !== "intro") {
-      ring.forEach((c) => c.setEnabled(false));
-      shock.setEnabled(false);
+      iceShards.forEach((c) => c.setEnabled(false));
       burst.stop();
       pipe.imageProcessing.exposure = (mode === "ambient" ? 0.75 : 1) * exposureBoost;
       pipe.bloomWeight = baseBloom;
@@ -656,24 +637,22 @@ export async function createWorld(host: HTMLElement, onLost: () => void, opts: W
       starMats.forEach((m) => { m.setFloat("fade", smooth(5, 6.5, t)); m.setFloat("heat", smooth(12.2, 13.1, t) * 0.85); });
       if (tier === 2) pipe.depthOfField.focusDistance = Math.max(1, starRoot.position.z - camera.position.z) * 1000;
 
-      // the crystal halo forms around the star, then is blown outward by the impact
+      // each shard has its own trajectory and spin; there is no circular halo or shock ring
       const blast = smooth(13, 14.4, t);
-      ring.forEach((c, i) => {
-        const g = smooth(8.5 + i * 0.12, 10.5 + i * 0.12, t) * (1 - smooth(13.2, 14.4, t));
+      iceShards.forEach((c, i) => {
+        const seed = shardSeeds[i];
+        if (!seed) return;
+        const g = smooth(8.5 + i * 0.08, 10.4 + i * 0.08, t) * (1 - smooth(13.2, 14.4, t));
         c.setEnabled(g > 0.01);
-        c.scaling.set(0.16 * g * fit, 0.8 * g * fit, 0.16 * g * fit);
-        const a = (i / 16) * Math.PI * 2 + time * 0.12 + windup * 0.4;
-        const rad = (4.7 + blast * 9) * fit;
-        c.position.set(Math.cos(a) * rad, Math.sin(a) * rad + 0.5, 1 - blast * 4);
-        c.rotation.z = a - Math.PI / 2 + blast * 3;
+        c.scaling.set(0.12 * g * fit, seed.size * g * fit, 0.12 * g * fit);
+        c.position.set(
+          (seed.x + seed.vx * blast) * fit,
+          seed.y * fit + seed.vy * blast * fit - blast * blast * 1.4,
+          seed.z - blast * 3,
+        );
+        c.rotation.set(blast * seed.spin * 0.35, i * 0.7 + blast * seed.spin, seed.rz + blast * seed.spin);
       });
 
-      const k = clamp((t - 13) / 1.5);
-      shock.setEnabled(motion && t >= 13 && k < 1);
-      if (k < 1) {
-        shock.scaling.setAll(1 + (1 - Math.pow(1 - k, 3)) * 34);
-        shock.visibility = Math.pow(1 - k, 2);
-      }
       if (t < 12) burstFired = false;
       else if (t >= 13 && !burstFired && motion) {
         burstFired = true;

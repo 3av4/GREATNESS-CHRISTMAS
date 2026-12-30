@@ -74,8 +74,8 @@ export function navigate(href: string, { replace = false, shared }: { replace?: 
     const check = () => {
       const main = currentMain();
       const ready = location.pathname === url.pathname && main && main !== oldMain;
-      if (!ready && performance.now() - started < 2200) return void setTimeout(check, 16);
-      // give the router a beat to restore scroll, then line the old snapshot up with where it was
+      if (!ready && performance.now() - started < 400) return void setTimeout(check, 16);
+      // a short, bounded wait: prefetch makes this immediate, and a slow route never stalls the tap
       setTimeout(() => {
         const newTop = currentMain()?.getBoundingClientRect().top ?? 0;
         root.style.setProperty("--vt-dy", `${Math.round(oldTop - newTop)}px`);
@@ -92,6 +92,8 @@ export function navigate(href: string, { replace = false, shared }: { replace?: 
 
   transition.finished.finally(() => {
     delete root.dataset.vt;
+    // Once a real transition has run, don't let the fallback pageRise animation start a second time.
+    root.dataset.vtDone = "1";
     root.style.removeProperty("--vt-dy");
     if (shared?.isConnected) shared.style.viewTransitionName = "";
     if (returning) returning.style.viewTransitionName = "";

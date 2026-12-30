@@ -9,6 +9,12 @@ import { useApp } from "../AppProvider";
 import { createArcticAudio, type ArcticAudio } from "./audio";
 
 const DURATION = 25;
+
+/** the night sky behind the star: fixed positions, so a 24 fps repaint never re-rolls them */
+const SKY = Array.from({ length: 30 }, (_, i) => {
+  const r = (n: number) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+  return { left: `${(r(1) * 100).toFixed(2)}%`, top: `${(r(2) * 58).toFixed(2)}%`, delay: `${(r(3) * 6).toFixed(2)}s`, size: `${(1 + r(4) * 2).toFixed(2)}px` };
+});
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const ramp = (a: number, b: number, t: number) => { const x = clamp((t - a) / (b - a)); return x * x * (3 - 2 * x); };
 
@@ -36,6 +42,7 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
 
   useEffect(() => {
     let raf = 0, clock = 0, wall = 0, speed = 1, last = performance.now(), started = false;
+    let paint = 0, blocked = false;
     const mounted = last;
     const cues: [number, "star" | "flash" | "names" | "reveal"][] = [[5.2, "star"], [13, "flash"], [16.6, "names"], [19.6, "reveal"]];
     const tick = (now: number) => {
@@ -53,9 +60,12 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
         const before = clock;
         clock += dt * speed;
         for (const [at, name] of cues) if (before < at && clock >= at) audio.current?.cue(name);
+        // the scene follows every frame; React only repaints ~24 times a second,
+        // which is what kept the whole intro from stuttering on a phone
         worldRef.current?.setIntroTime(clock);
-        setT(clock);
-        setSoundBlocked(!!audio.current?.blocked());
+        if (now - paint > 40) { paint = now; setT(clock); }
+        const b = !!audio.current?.blocked();
+        if (b !== blocked) { blocked = b; setSoundBlocked(b); }
         if (clock >= DURATION || wall > 40) return s.done();
       }
       raf = requestAnimationFrame(tick);
@@ -74,9 +84,8 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
   const reveal = ramp(19.3, 20.6, t);
   const out = ramp(23.6, DURATION, t);
   const word = ramp(15, 16.4, t);
-  // the names are traced in by a comet of light that runs once around the ring
+  // a straight light sweep reveals the names without drawing a ring around the star
   const trace = ramp(16.6, 18.9, t);
-  const sweepDeg = trace * 372;
   const namesGlow = ramp(18.6, 19.2, t) * (1 - ramp(19.2, 20.4, t));
   const cssStar = engine === "css" || engine === "loading";
   const motto = "أشخاص اختاروا أن يكونوا عظماء".split(" ");
@@ -88,13 +97,43 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
       role="dialog"
       aria-label="THE GREATNESS AWAKENING"
     >
+      <div className="intro-sky" aria-hidden="true">
+        {SKY.map((s, i) => <i key={i} style={{ left: s.left, top: s.top, width: s.size, height: s.size, animationDelay: s.delay }} />)}
+      </div>
+      <span className="intro-vignette" aria-hidden="true" />
       {cssStar && t < 13.3 && (
-        <div className="intro-center" style={{ opacity: ramp(5, 6.5, t) }}>
-          <div className="star3d" style={{ transform: `translateZ(${(ramp(5, 12, t) - 1) * 900}px) rotateY(${(1 - ramp(5, 12, t)) * -140}deg)` }}>
-            {[8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => <img key={i} src="/brand/star.webp" alt="" style={{ transform: `translateZ(${-i * 4}px)`, filter: i ? `brightness(${0.25 + (8 - i) * 0.05})` : undefined }} />)}
+        <div className="intro-center" style={{ opacity: ramp(5, 6.5, t) * (1 - ramp(12.2, 13.3, t)) }}>
+          <div
+            className="star3d"
+            style={{
+              transform: `translateY(${(1 - ramp(5, 11, t)) * 5}vh) translateZ(${(ramp(5, 12, t) - 1) * 900}px) rotateY(${(1 - ramp(5, 12, t)) * -140}deg)`,
+              filter: `blur(${ramp(11.4, 13.3, t) * 5}px)`,
+            }}
+          >
+            {[5, 4, 3, 2, 1, 0].map((i) => <img key={i} src="/brand/star.webp" alt="" style={{ transform: `translateZ(${-i * 5}px)`, opacity: i ? 0.36 - i * 0.06 : 1 }} />)}
           </div>
         </div>
       )}
+      {/* the sea under the light: the star's own reflection, its beam, and slow water */}
+      <div className="intro-sea" aria-hidden="true">
+        <span className="sea-beam" style={{ opacity: 0.12 + 0.42 * ramp(5, 9.5, t) }} />
+        <span className="sea-glow" style={{ opacity: 0.15 + 0.5 * ramp(5, 9, t) }} />
+        <span
+          className="sea-mirror"
+          style={{
+            opacity: 0.66 * ramp(5.4, 8.6, t) * (1 - 0.5 * reveal),
+            transform: `translateX(-50%) scale(${0.88 + 0.12 * ramp(5, 13, t)})`,
+          }}
+        >
+          <img src="/brand/star.webp" alt="" />
+        </span>
+        <span className="sea-ripples">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <i key={i} style={{ top: `${14 + i * 15}%`, animationDelay: `${i * 0.9}s` }} />
+          ))}
+        </span>
+        <span className="sea-horizon" />
+      </div>
       {t > 13 && (
         <div
           className="intro-center intro-assemble"
@@ -119,18 +158,12 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
               },
               names: {
                 opacity: trace > 0 ? 1 : 0,
-                WebkitMaskImage: trace < 1 ? `conic-gradient(from 0deg, #000 ${sweepDeg - 12}deg, transparent ${sweepDeg}deg)` : undefined,
-                maskImage: trace < 1 ? `conic-gradient(from 0deg, #000 ${sweepDeg - 12}deg, transparent ${sweepDeg}deg)` : undefined,
-                transform: `rotate(${(1 - trace) * -14}deg) scale(${0.94 + trace * 0.06})`,
+                clipPath: trace < 1 ? `inset(0 ${100 - trace * 100}% 0 0)` : undefined,
+                transform: `translateX(${(1 - trace) * -18}px) scale(${0.96 + trace * 0.04})`,
                 filter: `drop-shadow(0 0 ${4 + namesGlow * 14}px rgba(112,232,255,${0.25 + namesGlow * 0.6})) brightness(${1 + namesGlow * 0.6})`,
               },
             }}
           />
-          {prefs.motion && trace > 0 && trace < 1 && (
-            <div className="intro-orbit" aria-hidden="true" style={{ transform: `rotate(${sweepDeg - (1 - trace) * 14}deg)`, opacity: Math.min(1, trace * 8, (1 - trace) * 8) }}>
-              <i className="intro-comet" />
-            </div>
-          )}
         </div>
       )}
       {prefs.motion && t > 13 && shock < 1 && (
