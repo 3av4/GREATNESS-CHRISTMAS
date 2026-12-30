@@ -190,7 +190,15 @@ textarea.field { resize: vertical; }
 .intro-text { position: absolute; inset-inline: 0; bottom: calc(env(safe-area-inset-bottom) + 15vh); text-align: center; padding: 0 16px; }
 .intro-motto { font-size: clamp(1.35rem, 5.4vw, 2.8rem); font-weight: 900; text-shadow: 0 0 24px rgba(0,168,255,.85), 0 2px 8px #000; color: #f2faff; }
 .intro-edition { margin-top: 10px; font-weight: 900; font-size: clamp(.78rem, 3vw, 1.35rem); white-space: nowrap; }
-.intro-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 48%, #fff 0, #bdf2ff 28%, rgba(0,168,255,.55) 55%, transparent 85%); }
+.intro-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 48%, #fff 0, #bdf2ff 28%, rgba(0,168,255,.55) 55%, transparent 85%); mix-blend-mode: screen; }
+.intro-dim { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 48%, transparent 0, #010612 70%); }
+.intro-center > * { grid-area: 1 / 1; }
+.intro-assemble { will-change: transform; }
+.intro-orbit { position: relative; width: min(96vw, 66vh); aspect-ratio: 1; pointer-events: none; }
+.intro-comet { position: absolute; left: 50%; top: 11%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 12px 4px #9fe8ff, 0 0 40px 12px rgba(0,168,255,.7); }
+.intro-comet::after { content: ""; position: absolute; right: 50%; top: 50%; width: 22vh; height: 2px; margin-top: -1px; transform-origin: right center; border-radius: 2px; background: linear-gradient(270deg, rgba(200,245,255,.9), transparent); }
+.intro-shock { width: min(60vw, 42vh); aspect-ratio: 1; border-radius: 50%; pointer-events: none; border: 2px solid rgba(190,240,255,.9); box-shadow: 0 0 30px 6px rgba(0,168,255,.55), inset 0 0 30px 4px rgba(120,220,255,.45); }
+.intro-word { display: inline-block; margin-inline: .14em; will-change: transform, opacity, filter; }
 .intro-controls { position: absolute; inset-inline: 14px; bottom: calc(env(safe-area-inset-bottom) + 14px); display: flex; align-items: center; gap: 10px; }
 .intro .lg { color: #f2faff; --glass: rgba(12,34,66,.4); opacity: .85; }
 .intro-progress { position: absolute; bottom: 0; left: 0; height: 2px; background: linear-gradient(90deg, var(--electric), var(--cyan)); }
