@@ -6,12 +6,21 @@
   --text: #f2faff; --muted: #9fb3ca;
   --glass: rgba(12, 34, 66, 0.46); --glass-2: rgba(160, 215, 255, 0.1); --line: rgba(200, 228, 255, 0.22);
   /* a real spring where the browser can interpolate `linear()`, a snappy bezier everywhere else:
-     an unsupported timing function invalidates the whole shorthand, which used to kill the travel */
+     an unsupported timing function invalidates the whole shorthand and the motion simply dies */
   --spring: cubic-bezier(.2, .9, .25, 1);
+  --ios-pop: cubic-bezier(.2, .9, .25, 1);
+  /* iOS motion: the UIKit navigation curve, a critically-damped settle, and a bouncy alert pop */
+  --ios: cubic-bezier(.32, .72, 0, 1);
+  --ios-out: cubic-bezier(.4, 0, .6, 1);
+  --vt-d: 1;
 }
 @supports (transition-timing-function: linear(0, 1)) {
-  :root { --spring: linear(0, .45 12%, 1.08 30%, 1.12 38%, .98 58%, 1.01 76%, 1); }
+  :root {
+    --spring: linear(0, .45 12%, 1.08 30%, 1.12 38%, .98 58%, 1.01 76%, 1);
+    --ios-pop: linear(0, .35 8%, .78 18%, 1.03 30%, 1.05 36%, 1.01 50%, .995 64%, 1);
+  }
 }
+:root[dir="rtl"] { --vt-d: -1; }
 :root[data-theme="light"] {
   --text: #07172d; --muted: #3d5878;
   --glass: rgba(240, 249, 255, 0.72); --glass-2: rgba(255, 255, 255, 0.55); --line: rgba(20, 70, 130, 0.22);
@@ -61,7 +70,10 @@ html.intro-pending body::after { content: ""; position: fixed; inset: 0; z-index
   animation: pageRise .26s cubic-bezier(.22, .9, .24, 1) both; }
 @keyframes pageRise { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
 @keyframes pageIn { from { opacity: 0; } }
-:root[data-motion="off"] .page { animation: none; }
+/* the View Transitions snapshots own the motion; never run a second entrance on top of them */
+:root[data-vt] .page, :root[data-vt-done] .page { animation: none; }
+/* back/forward buttons and browsers without View Transitions get the same short, soft rise. */
+:root:not([data-vt]):not([data-motion="off"]) .page { animation: pageRise .3s var(--ios) backwards; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .page { animation: none; } }
 @media (min-width: 900px) { .page { padding: 104px 32px 48px; } }
@@ -135,9 +147,8 @@ textarea.field { resize: vertical; }
 .floating-nav { position: fixed; z-index: 40; inset-inline: 0; bottom: calc(env(safe-area-inset-bottom) + 10px); display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
 .nav-capsule { position: relative; direction: inherit; pointer-events: auto; display: flex; gap: 1px; padding: 6px; border-radius: 999px; width: min(100%, 560px); transition: transform .5s var(--spring), padding .3s; }
 .nav-pill { position: absolute; top: 6px; bottom: 6px; left: 0; border-radius: 999px; background: linear-gradient(160deg, rgba(255,255,255,.25), rgba(0,168,255,.22) 50%, rgba(0,51,255,.4)); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 4px 16px rgba(0,168,255,.35); transition: transform .55s var(--spring), width .35s, opacity .2s; }
-.nav-item:active { transform: scale(.94); }
 .nav-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; flex: 1 1 0; min-width: 0; padding: 5px 4px; border-radius: 999px; font-size: .6rem; font-weight: 700; color: var(--muted); cursor: pointer; transition: color .25s, transform .4s var(--spring); }
-.nav-item:active { transform: scale(.9); }
+.nav-item:active { transform: scale(.94); }
 .nav-item[data-active="true"] { color: var(--text); }
 .nav-item span { max-width: 100%; max-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; transition: max-height .3s, opacity .2s; }
 .mini .nav-capsule { transform: scale(.9) translateY(6px); }
@@ -167,9 +178,18 @@ textarea.field { resize: vertical; }
 
 /* ---------- overlays ---------- */
 .toasts { position: fixed; z-index: 120; top: calc(env(safe-area-inset-top) + 66px); inset-inline: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
-.toast { padding: 10px 18px; font-size: .9rem; max-width: 90vw; animation: pageIn .3s; }
-.modal-back { position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; padding: 18px; background: rgba(2, 6, 18, .62); animation: pageIn .25s; }
-.modal { width: min(420px, 100%); max-height: 90dvh; overflow: auto; padding: 24px; text-align: center; }
+.toast { padding: 10px 18px; font-size: .9rem; max-width: 90vw; animation: islandIn .62s var(--ios-pop) both; transform-origin: top center; }
+.modal-back { position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; padding: 18px; background: rgba(2, 6, 18, .62); animation: backIn .3s var(--ios-out) both; }
+.modal { width: min(420px, 100%); max-height: 90dvh; overflow: auto; padding: 24px; text-align: center; animation: alertIn .5s var(--ios-pop) both; }
+/* iOS alert: scales down into place from slightly larger, never "pops" from nothing */
+@keyframes alertIn { from { opacity: 0; transform: scale(1.14); filter: blur(6px); } 40% { opacity: 1; filter: blur(0); } }
+@keyframes backIn { from { opacity: 0; backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); } }
+/* Dynamic-Island style drop for toasts */
+@keyframes islandIn { from { opacity: 0; transform: translateY(-26px) scale(.7, .5); filter: blur(8px); } 45% { opacity: 1; filter: blur(0); } }
+.notices { transform-origin: top var(--notices-origin, right); animation: menuIn .48s var(--ios-pop) both; }
+:root[dir="rtl"] .notices { --notices-origin: left; }
+/* iOS context menu: grows out of the button it belongs to */
+@keyframes menuIn { from { opacity: 0; transform: scale(.4); filter: blur(10px); } 50% { opacity: 1; filter: blur(0); } }
 
 /* ---------- logo ---------- */
 .logo { position: relative; width: min(420px, 82vw); aspect-ratio: 1; container-type: inline-size; direction: ltr; }
@@ -198,13 +218,25 @@ textarea.field { resize: vertical; }
     repeating-conic-gradient(from 7.5deg at 50% 46%, rgba(120, 220, 255, .16) 0deg .5deg, transparent .5deg 15deg),
     linear-gradient(90deg, transparent 49.2%, rgba(232, 250, 255, .92) 50%, transparent 50.8%),
     linear-gradient(180deg, transparent 49.2%, rgba(232, 250, 255, .8) 50%, transparent 50.8%); }
-/* ---------- sky, air and water ---------- */
+.intro-dim { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 48%, transparent 0, #010612 70%); }
+.intro-vignette { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 86% 72% at 50% 44%, transparent 42%, rgba(2, 8, 20, .58) 100%); }
+.intro-center > * { grid-area: 1 / 1; }
+.intro-assemble { will-change: transform; }
+/* the shockwave is light breaking out in rays, never a drawn ring */
+.intro-shock { width: min(76vw, 54vh); aspect-ratio: 1; pointer-events: none; mix-blend-mode: screen; filter: blur(.7px);
+  background:
+    repeating-conic-gradient(from 0deg, rgba(214, 248, 255, .55) 0deg .7deg, transparent .7deg 12deg),
+    repeating-conic-gradient(from 6deg, rgba(120, 220, 255, .3) 0deg .45deg, transparent .45deg 24deg),
+    linear-gradient(90deg, transparent 49.4%, rgba(220, 248, 255, .7) 50%, transparent 50.6%),
+    linear-gradient(180deg, transparent 49.4%, rgba(160, 230, 255, .55) 50%, transparent 50.6%); }
+.intro-word { display: inline-block; margin-inline: .14em; will-change: transform, opacity, filter; }
+
+/* ---------- sky and water ---------- */
 .intro-sky { position: absolute; inset: 0; pointer-events: none; }
 .intro-sky i { position: absolute; border-radius: 50%; background: #e6f8ff; opacity: .2;
   box-shadow: 0 0 7px rgba(159, 224, 255, .9); animation: twinkle 5.2s ease-in-out infinite; }
 @keyframes twinkle { 0%, 100% { opacity: .12; transform: scale(.85); } 50% { opacity: .8; transform: scale(1.1); } }
-.intro-vignette { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse 86% 72% at 50% 44%, transparent 42%, rgba(2, 8, 20, .58) 100%); }
 :root[data-motion="off"] .intro-sky i { animation: none; opacity: .25; }
 
 /* ---------- the sea under the star ---------- */
@@ -930,7 +962,78 @@ input[type="range"] { accent-color: #00a8ff; }
 }
 :root[data-theme="light"] .acc-stat { background: rgba(255, 255, 255, .66); }
 
-::view-transition-group(portrait) { animation-duration: .55s; }
+/* ---------- iOS-style page transitions (driven by lib/pageTransition.ts) ---------- */
+/* names exist only while a transition runs, so they never create stacking contexts otherwise */
+:root[data-vt] .page { view-transition-name: page; }
+:root[data-vt] .floating-nav { view-transition-name: nav; }
+:root[data-vt] .corner-tools { view-transition-name: tools; }
+
+/* the world, banners and mascot stay live underneath; only the page moves */
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
+/* the nav pill keeps sliding live instead of cross-fading two frozen copies */
+::view-transition-old(nav), ::view-transition-old(tools) { display: none; }
+::view-transition-new(nav), ::view-transition-new(tools) { animation: none; }
+
+::view-transition-group(page) { animation: none; }
+::view-transition-image-pair(page) { isolation: auto; }
+::view-transition-old(page), ::view-transition-new(page) { mix-blend-mode: normal; animation-duration: .34s; animation-timing-function: var(--ios); animation-fill-mode: both; will-change: transform, opacity, filter; }
+/* keep the outgoing snapshot exactly where it was on screen, even after the router scrolls to top */
+::view-transition-old(page) { top: var(--vt-dy, 0px); }
+
+/* push: new screen slides in from the trailing edge, old one recedes into depth */
+:root[data-vt="push"]::view-transition-old(page) { animation-name: vt-recede; animation-duration: .3s; }
+:root[data-vt="push"]::view-transition-new(page) { animation-name: vt-slide-in; }
+/* pop: the reverse — the top screen slides away, the one beneath comes forward */
+:root[data-vt="pop"]::view-transition-old(page) { animation-name: vt-slide-out; z-index: 1; }
+:root[data-vt="pop"]::view-transition-new(page) { animation-name: vt-emerge; }
+/* tab switches: short directional glide with depth blur */
+:root[data-vt="next"]::view-transition-old(page) { animation-name: vt-tab-out; --vt-s: 1; animation-duration: .28s; }
+:root[data-vt="next"]::view-transition-new(page) { animation-name: vt-tab-in; --vt-s: 1; }
+:root[data-vt="prev"]::view-transition-old(page) { animation-name: vt-tab-out; --vt-s: -1; animation-duration: .28s; }
+:root[data-vt="prev"]::view-transition-new(page) { animation-name: vt-tab-in; --vt-s: -1; }
+/* zoom: like opening an app from the home screen */
+:root[data-vt="zoom"]::view-transition-old(page) { animation-name: vt-zoom-out; animation-duration: .28s; }
+:root[data-vt="zoom"]::view-transition-new(page) { animation-name: vt-zoom-in; animation-duration: .34s; }
+
+@keyframes vt-slide-in {
+  from { transform: translate3d(calc(var(--vt-d) * 72vw), 0, 0); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes vt-recede {
+  to { transform: translate3d(calc(var(--vt-d) * -26vw), 0, 0) scale(.92); opacity: 0; filter: blur(8px) brightness(.6); }
+}
+@keyframes vt-slide-out {
+  from { transform: none; opacity: 1; }
+  70% { opacity: .9; }
+  to { transform: translate3d(calc(var(--vt-d) * 80vw), 0, 0); opacity: 0; }
+}
+@keyframes vt-emerge {
+  from { transform: translate3d(calc(var(--vt-d) * -26vw), 0, 0) scale(.92); opacity: 0; filter: blur(8px) brightness(.6); }
+  to { transform: none; opacity: 1; filter: none; }
+}
+@keyframes vt-tab-out {
+  to { transform: translate3d(calc(var(--vt-d) * var(--vt-s) * -9vw), 0, 0) scale(.95); opacity: 0; filter: blur(10px); }
+}
+@keyframes vt-tab-in {
+  from { transform: translate3d(calc(var(--vt-d) * var(--vt-s) * 14vw), 0, 0) scale(.97); opacity: 0; filter: blur(10px); }
+  45% { opacity: 1; filter: blur(0); }
+  to { transform: none; opacity: 1; filter: none; }
+}
+@keyframes vt-zoom-out { to { transform: scale(.9); opacity: 0; filter: blur(10px); } }
+@keyframes vt-zoom-in {
+  from { transform: scale(1.12); opacity: 0; filter: blur(14px); }
+  45% { opacity: 1; filter: blur(0); }
+  to { transform: none; opacity: 1; filter: none; }
+}
+
+/* shared portrait: card → profile morph with the same curve as the page */
+::view-transition-group(portrait) { animation-duration: .36s; animation-timing-function: var(--ios); z-index: 2; }
+::view-transition-old(portrait), ::view-transition-new(portrait) { animation-duration: .36s; animation-timing-function: var(--ios); }
+/* only one side has a portrait (e.g. profile → news): let it leave/arrive with the page instead of hanging in place */
+::view-transition-old(portrait):only-child { animation: vt-zoom-out .28s var(--ios) both; }
+::view-transition-new(portrait):only-child { animation: vt-zoom-in .34s var(--ios) both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
