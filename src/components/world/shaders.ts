@@ -78,12 +78,10 @@ void main(){
   if (t.a < 0.04) discard;
   float sweep = pow(max(0.0, sin((vUV.x + vUV.y)*3.2 - time*1.7)), 14.0);
   float sweep2 = pow(max(0.0, sin((vUV.x - vUV.y)*2.1 + time*0.9)), 22.0);
-  float ring = exp(-pow((length(vUV-0.5) - fract(time*0.28)*0.8)*16.0, 2.0));
   float edge = smoothstep(0.9, 0.2, t.a);
   vec3 col = t.rgb * tint;
   col += vec3(0.25,0.65,1.0) * sweep * 0.85 * tint;
   col += vec3(0.85,0.95,1.0) * sweep2 * 0.5 * tint;
-  col += vec3(0.45,0.9,1.0) * ring * 0.45;
   col += vec3(0.0,0.12,0.4) * (1.0 - t.r) * 0.35;
   col += vec3(0.3,0.8,1.0) * edge * 0.6 * tint;
   col = mix(col, vec3(0.85,0.97,1.0) * (1.2 + t.r), heat);
@@ -185,13 +183,10 @@ fn main(input : FragmentInputs) -> FragmentOutputs {
   if (tx.a < 0.04) { discard; }
   let sweep = pow(max(0.0, sin((uv.x + uv.y)*3.2 - uniforms.time*1.7)), 14.0);
   let sweep2 = pow(max(0.0, sin((uv.x - uv.y)*2.1 + uniforms.time*0.9)), 22.0);
-  let k = (length(uv - vec2<f32>(0.5)) - fract(uniforms.time*0.28)*0.8)*16.0;
-  let ring = exp(-k*k);
   let edge = smoothstep(0.9, 0.2, tx.a);
   var col = tx.rgb * uniforms.tint;
   col += vec3<f32>(0.25,0.65,1.0) * sweep * 0.85 * uniforms.tint;
   col += vec3<f32>(0.85,0.95,1.0) * sweep2 * 0.5 * uniforms.tint;
-  col += vec3<f32>(0.45,0.9,1.0) * ring * 0.45;
   col += vec3<f32>(0.0,0.12,0.4) * (1.0 - tx.r) * 0.35;
   col += vec3<f32>(0.3,0.8,1.0) * edge * 0.6 * uniforms.tint;
   col = mix(col, vec3<f32>(0.85,0.97,1.0) * (1.2 + tx.r), uniforms.heat);

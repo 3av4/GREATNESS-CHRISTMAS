@@ -5,6 +5,21 @@ import { useApp } from "../AppProvider";
 
 export type EngineState = "loading" | "webgpu" | "webgl2" | "css";
 
+// Fixed positions keep the CSS atmosphere stable while the router re-renders.
+const WORLD_STARS = Array.from({ length: 28 }, (_, i) => {
+  const r = (n: number) => {
+    const x = Math.sin(i * 17.17 + n * 43.21) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  return {
+    left: `${(r(1) * 100).toFixed(2)}%`,
+    top: `${(r(2) * 72).toFixed(2)}%`,
+    size: `${(1 + r(3) * 2).toFixed(2)}px`,
+    delay: `${(r(4) * 7).toFixed(2)}s`,
+    duration: `${(5 + r(5) * 5).toFixed(2)}s`,
+  };
+});
+
 export default function WinterWorld({ mode, worldRef, onState }: { mode: SceneMode; worldRef: MutableRefObject<World | null>; onState: (s: EngineState) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<EngineState>("loading");
@@ -57,8 +72,27 @@ export default function WinterWorld({ mode, worldRef, onState }: { mode: SceneMo
     <div className="world" aria-hidden="true">
       <div className="world-bg" />
       <div ref={host} className="world-host" />
-      {state === "css" && prefs.snow && <Snow count={50} />}
       <div className={`world-veil ${mode}`} />
+      <div className="world-atmosphere">
+        <span className="world-aurora aurora-a" />
+        <span className="world-aurora aurora-b" />
+        <span className="world-aurora aurora-c" />
+        {WORLD_STARS.map((star, i) => (
+          <i
+            key={i}
+            className="world-star"
+            style={{
+              left: star.left,
+              top: star.top,
+              width: star.size,
+              height: star.size,
+              animationDelay: star.delay,
+              animationDuration: star.duration,
+            }}
+          />
+        ))}
+      </div>
+      {state === "css" && prefs.snow && <Snow count={50} />}
     </div>
   );
 }

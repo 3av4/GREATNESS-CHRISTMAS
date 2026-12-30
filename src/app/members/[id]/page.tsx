@@ -36,7 +36,7 @@ export default function ProfilePage() {
     <div data-profile className="mx-auto max-w-4xl">
       <Link href="/members" className="lg lg-sm mb-4">{lang === "ar" ? <ArrowRight /> : <ArrowLeft />} {tr("كل الأعضاء", "All members")}</Link>
       <div className="grid items-start gap-6 md:grid-cols-[320px_1fr]">
-        <div className="mcard mx-auto w-full max-w-[320px]" style={cardVars(s)}><CardFace member={m} style={s} transition /></div>
+        <div className="mcard mx-auto w-full max-w-[320px]" style={cardVars(s)}><CardFace member={m} style={s} /></div>
         <div className="glass panel">
           <h1 className="title" style={{ color: s.nameColor }}>{lang === "ar" ? m.nick : m.nickEn}</h1>
           <div className="my-2 flex flex-wrap items-center gap-2">

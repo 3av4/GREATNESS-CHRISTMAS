@@ -9,10 +9,8 @@
      an unsupported timing function invalidates the whole shorthand and the motion simply dies */
   --spring: cubic-bezier(.2, .9, .25, 1);
   --ios-pop: cubic-bezier(.2, .9, .25, 1);
-  /* iOS motion: the UIKit navigation curve, a critically-damped settle, and a bouncy alert pop */
-  --ios: cubic-bezier(.32, .72, 0, 1);
+  /* Soft overlay curves for alerts and menus. */
   --ios-out: cubic-bezier(.4, 0, .6, 1);
-  --vt-d: 1;
 }
 @supports (transition-timing-function: linear(0, 1)) {
   :root {
@@ -20,7 +18,6 @@
     --ios-pop: linear(0, .35 8%, .78 18%, 1.03 30%, 1.05 36%, 1.01 50%, .995 64%, 1);
   }
 }
-:root[dir="rtl"] { --vt-d: -1; }
 :root[data-theme="light"] {
   --text: #07172d; --muted: #3d5878;
   --glass: rgba(240, 249, 255, 0.72); --glass-2: rgba(255, 255, 255, 0.55); --line: rgba(20, 70, 130, 0.22);
@@ -35,27 +32,45 @@ html.intro-pending body::after { content: ""; position: fixed; inset: 0; z-index
 /* ---------- world ---------- */
 .world { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: paint; isolation: isolate; }
 .world-bg { position: absolute; inset: 0; background:
-  radial-gradient(60% 35% at 30% 18%, rgba(0, 168, 255, .25), transparent 70%),
-  radial-gradient(55% 30% at 75% 28%, rgba(0, 51, 255, .28), transparent 70%),
-  linear-gradient(180deg, #030817, #07172d 70%, #030817); }
+  radial-gradient(70% 45% at 18% 8%, rgba(0, 190, 255, .22), transparent 68%),
+  radial-gradient(62% 42% at 82% 18%, rgba(112, 80, 255, .20), transparent 70%),
+  radial-gradient(85% 38% at 50% 100%, rgba(0, 110, 210, .18), transparent 72%),
+  linear-gradient(180deg, #020611, #07172d 58%, #020611); }
 .world-host, .world-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
-/* One solid veil whose opacity is the only animated property. Transitioning `background`
-   between a gradient and a colour cannot be interpolated, so the old rule made the whole
-   screen snap/flash every time the scene changed (e.g. opening the news page). */
+/* A translucent readability layer, not a second background animation. */
 .world-veil { position: absolute; inset: 0; background: #030817; opacity: 0; transition: opacity .45s ease; }
-.world-veil.ambient { opacity: .5; }
-.world-veil.home { opacity: .34; }
-.world-veil.home::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(3, 8, 23, .55)); }
-.world-veil.home::before { content: ""; position: absolute; inset: -8% -8% 34%; pointer-events: none; mix-blend-mode: screen;
-  background:
-    radial-gradient(58% 42% at 22% 18%, rgba(0, 200, 255, .20), transparent 70%),
-    radial-gradient(48% 36% at 76% 10%, rgba(126, 96, 255, .18), transparent 72%),
-    radial-gradient(70% 44% at 50% 0, rgba(170, 240, 255, .16), transparent 76%);
-  filter: blur(26px); animation: auroraDrift 19s ease-in-out infinite alternate; }
-@keyframes auroraDrift { from { transform: translate3d(-2%, -1%, 0) scale(1); } to { transform: translate3d(2%, 2%, 0) scale(1.06); } }
-:root[data-motion="off"] .world-veil.home::before { animation: none; }
+.world-veil.ambient { opacity: .42; }
+.world-veil.home { opacity: .24; }
+.world-veil.gate { opacity: .3; }
+.world-veil.home::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(3, 8, 23, .45)); }
+/* The atmosphere is CSS-only so the improved world is visible in the fallback too.
+   These are soft light fields, not lines, rings, or a second page layer. */
+.world-atmosphere { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: .82; }
+.world-atmosphere::after { content: ""; position: absolute; inset: auto 0 -18%; height: 48%;
+  background: radial-gradient(ellipse at 50% 100%, rgba(0, 130, 255, .14), transparent 70%); }
+.world-aurora { position: absolute; left: -25%; width: 150%; height: 44%; mix-blend-mode: screen; transform-origin: 50% 50%; }
+.world-aurora.aurora-a { top: -5%;
+  background: radial-gradient(ellipse 42% 68% at 28% 50%, rgba(0, 220, 255, .28), transparent 70%),
+    radial-gradient(ellipse 34% 54% at 68% 44%, rgba(70, 120, 255, .18), transparent 72%);
+  animation: worldAuroraA 18s ease-in-out infinite alternate; }
+.world-aurora.aurora-b { top: 16%; height: 38%;
+  background: radial-gradient(ellipse 38% 62% at 72% 50%, rgba(126, 96, 255, .22), transparent 72%),
+    radial-gradient(ellipse 30% 48% at 38% 54%, rgba(0, 168, 255, .16), transparent 74%);
+  animation: worldAuroraB 23s ease-in-out infinite alternate; }
+.world-aurora.aurora-c { top: 34%; height: 32%;
+  background: radial-gradient(ellipse 46% 58% at 48% 50%, rgba(0, 200, 255, .14), transparent 72%);
+  animation: worldAuroraC 27s ease-in-out infinite alternate; }
+@keyframes worldAuroraA { from { transform: translate3d(-4%, 0, 0) rotate(-12deg) scale(1); } to { transform: translate3d(5%, 3%, 0) rotate(-8deg) scale(1.08); } }
+@keyframes worldAuroraB { from { transform: translate3d(4%, 1%, 0) rotate(10deg) scale(1.04); } to { transform: translate3d(-5%, -2%, 0) rotate(15deg) scale(1); } }
+@keyframes worldAuroraC { from { transform: translate3d(-2%, 2%, 0) rotate(-5deg); } to { transform: translate3d(3%, -1%, 0) rotate(5deg); } }
+.world-star { position: absolute; border-radius: 50%; background: #e6f8ff; opacity: .2;
+  box-shadow: 0 0 6px rgba(159, 224, 255, .8); animation: worldTwinkle 7s ease-in-out infinite; }
+@keyframes worldTwinkle { 0%, 100% { opacity: .12; transform: scale(.8); } 50% { opacity: .68; transform: scale(1.15); } }
+:root[data-motion="off"] .world-aurora, :root[data-motion="off"] .world-star { animation: none; }
+@media (prefers-reduced-motion: reduce) { .world-aurora, .world-star { animation: none; } }
 :root[data-theme="light"] .world-veil { background: #e1f2ff; }
 :root[data-theme="light"] .world-veil.ambient, :root[data-theme="light"] .world-veil.home, :root[data-theme="light"] .world-veil.gate { opacity: .68; }
+:root[data-theme="light"] .world-atmosphere { opacity: .35; }
 
 .css-snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .css-snow i { position: absolute; top: -10px; border-radius: 50%; background: #eaf7ff; box-shadow: 0 0 6px #9fe0ff; animation: fall linear infinite; }
@@ -64,16 +79,13 @@ html.intro-pending body::after { content: ""; position: fixed; inset: 0; z-index
 /* ---------- layout ---------- */
 .app { position: relative; z-index: 1; transition: opacity .45s ease; }
 .app-hidden { opacity: 0; }
-/* A short, composited rise (opacity + 10 px) as the page mounts: the tap answers immediately and
-   nothing blinks, because it never sits fully transparent for long. Transform/opacity only. */
+/* One page entrance only. View Transitions snapshots are intentionally not used here:
+   old + new snapshots plus this animation made the same screen appear twice. */
 .page { max-width: 1600px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 76px) 16px calc(env(safe-area-inset-bottom) + 110px);
-  animation: pageRise .26s cubic-bezier(.22, .9, .24, 1) both; }
-@keyframes pageRise { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+  animation: pageRise .24s cubic-bezier(.22, .9, .24, 1) both; }
+@keyframes pageRise { from { opacity: .05; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
 @keyframes pageIn { from { opacity: 0; } }
-/* the View Transitions snapshots own the motion; never run a second entrance on top of them */
-:root[data-vt] .page, :root[data-vt-done] .page { animation: none; }
-/* back/forward buttons and browsers without View Transitions get the same short, soft rise. */
-:root:not([data-vt]):not([data-motion="off"]) .page { animation: pageRise .3s var(--ios) backwards; }
+:root[data-motion="off"] .page { animation: none; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .page { animation: none; } }
 @media (min-width: 900px) { .page { padding: 104px 32px 48px; } }
@@ -215,9 +227,7 @@ textarea.field { resize: vertical; }
 .intro-flash { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; filter: blur(1.4px);
   background:
     repeating-conic-gradient(from 0deg at 50% 46%, rgba(212, 246, 255, .30) 0deg .85deg, transparent .85deg 15deg),
-    repeating-conic-gradient(from 7.5deg at 50% 46%, rgba(120, 220, 255, .16) 0deg .5deg, transparent .5deg 15deg),
-    linear-gradient(90deg, transparent 49.2%, rgba(232, 250, 255, .92) 50%, transparent 50.8%),
-    linear-gradient(180deg, transparent 49.2%, rgba(232, 250, 255, .8) 50%, transparent 50.8%); }
+    repeating-conic-gradient(from 7.5deg at 50% 46%, rgba(120, 220, 255, .16) 0deg .5deg, transparent .5deg 15deg); }
 .intro-dim { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 48%, transparent 0, #010612 70%); }
 .intro-vignette { position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse 86% 72% at 50% 44%, transparent 42%, rgba(2, 8, 20, .58) 100%); }
@@ -228,8 +238,7 @@ textarea.field { resize: vertical; }
   background:
     repeating-conic-gradient(from 0deg, rgba(214, 248, 255, .55) 0deg .7deg, transparent .7deg 12deg),
     repeating-conic-gradient(from 6deg, rgba(120, 220, 255, .3) 0deg .45deg, transparent .45deg 24deg),
-    linear-gradient(90deg, transparent 49.4%, rgba(220, 248, 255, .7) 50%, transparent 50.6%),
-    linear-gradient(180deg, transparent 49.4%, rgba(160, 230, 255, .55) 50%, transparent 50.6%); }
+    radial-gradient(closest-side, rgba(190, 240, 255, .22), transparent 74%); }
 .intro-word { display: inline-block; margin-inline: .14em; will-change: transform, opacity, filter; }
 
 /* ---------- sky and water ---------- */
@@ -239,33 +248,17 @@ textarea.field { resize: vertical; }
 @keyframes twinkle { 0%, 100% { opacity: .12; transform: scale(.85); } 50% { opacity: .8; transform: scale(1.1); } }
 :root[data-motion="off"] .intro-sky i { animation: none; opacity: .25; }
 
-/* ---------- the sea under the star ---------- */
-.intro-sea { position: absolute; inset-inline: 0; bottom: 0; height: 36vh; pointer-events: none; overflow: hidden; }
-.sea-horizon { position: absolute; inset-inline: 0; top: 0; height: 2px; border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(196, 242, 255, .9), transparent);
-  box-shadow: 0 0 26px rgba(120, 220, 255, .75); }
-.sea-glow { position: absolute; left: 50%; top: -14%; width: 66vw; height: 62%; transform: translateX(-50%);
-  background: linear-gradient(180deg, rgba(160, 235, 255, .55), rgba(0, 150, 255, .18) 44%, transparent 76%);
-  filter: blur(26px); mix-blend-mode: screen; }
-.sea-beam { position: absolute; left: 50%; top: 0; width: min(26vw, 150px); height: 100%; transform: translateX(-50%);
-  background: linear-gradient(180deg, rgba(214, 247, 255, .6), rgba(0, 180, 255, .16) 52%, transparent);
-  filter: blur(14px); mix-blend-mode: screen; }
-.sea-mirror { position: absolute; left: 50%; top: 0; width: min(58vw, 350px); aspect-ratio: 1; transform-origin: top center;
-  filter: blur(1.6px) saturate(118%); mix-blend-mode: screen;
-  -webkit-mask: linear-gradient(180deg, #000 6%, rgba(0, 0, 0, .55) 42%, transparent 74%);
-  mask: linear-gradient(180deg, #000 6%, rgba(0, 0, 0, .55) 42%, transparent 74%); }
+/* ---------- a soft, line-free reflection under the star ---------- */
+.intro-sea { position: absolute; inset-inline: 0; bottom: 0; height: 32vh; pointer-events: none; overflow: hidden; }
+.sea-glow { position: absolute; left: 50%; top: -8%; width: 58vw; height: 56%; transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 20%, rgba(130, 225, 255, .32), rgba(0, 150, 255, .09) 46%, transparent 76%);
+  filter: blur(30px); mix-blend-mode: screen; }
+.sea-mirror { position: absolute; left: 50%; top: 3%; width: min(46vw, 280px); aspect-ratio: 1; transform-origin: top center;
+  filter: blur(2.4px) saturate(105%); mix-blend-mode: screen;
+  -webkit-mask: linear-gradient(180deg, #000 4%, rgba(0, 0, 0, .42) 38%, transparent 72%);
+  mask: linear-gradient(180deg, #000 4%, rgba(0, 0, 0, .42) 38%, transparent 72%); }
 .sea-mirror img { width: 100%; height: 100%; object-fit: contain; transform: scaleY(-1);
-  filter: drop-shadow(0 0 28px rgba(0, 200, 255, .75)); }
-.sea-ripples { position: absolute; inset: 0; }
-.sea-ripples i { position: absolute; inset-inline: -22%; height: 1.5px; border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(196, 242, 255, .6), transparent);
-  animation: seaDrift 7.5s linear infinite; }
-@keyframes seaDrift {
-  0% { transform: translateX(-5%) scaleX(.86); opacity: .1; }
-  50% { opacity: .45; }
-  100% { transform: translateX(5%) scaleX(1.06); opacity: .08; }
-}
-:root[data-motion="off"] .sea-ripples i { animation: none; opacity: .2; }
+  filter: drop-shadow(0 0 20px rgba(0, 200, 255, .38)); }
 .intro-controls { position: absolute; inset-inline: 14px; bottom: calc(env(safe-area-inset-bottom) + 14px); display: flex; align-items: center; gap: 10px; }
 .intro .lg { color: #f2faff; --glass: rgba(12,34,66,.4); opacity: .85; }
 .intro-progress { position: absolute; bottom: 0; left: 0; height: 2px; background: linear-gradient(90deg, var(--electric), var(--cyan)); }
@@ -961,79 +954,6 @@ input[type="range"] { accent-color: #00a8ff; }
   .acc-stat b { font-size: 1rem; }
 }
 :root[data-theme="light"] .acc-stat { background: rgba(255, 255, 255, .66); }
-
-/* ---------- iOS-style page transitions (driven by lib/pageTransition.ts) ---------- */
-/* names exist only while a transition runs, so they never create stacking contexts otherwise */
-:root[data-vt] .page { view-transition-name: page; }
-:root[data-vt] .floating-nav { view-transition-name: nav; }
-:root[data-vt] .corner-tools { view-transition-name: tools; }
-
-/* the world, banners and mascot stay live underneath; only the page moves */
-::view-transition-old(root) { display: none; }
-::view-transition-new(root) { animation: none; }
-/* the nav pill keeps sliding live instead of cross-fading two frozen copies */
-::view-transition-old(nav), ::view-transition-old(tools) { display: none; }
-::view-transition-new(nav), ::view-transition-new(tools) { animation: none; }
-
-::view-transition-group(page) { animation: none; }
-::view-transition-image-pair(page) { isolation: auto; }
-::view-transition-old(page), ::view-transition-new(page) { mix-blend-mode: normal; animation-duration: .34s; animation-timing-function: var(--ios); animation-fill-mode: both; will-change: transform, opacity, filter; }
-/* keep the outgoing snapshot exactly where it was on screen, even after the router scrolls to top */
-::view-transition-old(page) { top: var(--vt-dy, 0px); }
-
-/* push: new screen slides in from the trailing edge, old one recedes into depth */
-:root[data-vt="push"]::view-transition-old(page) { animation-name: vt-recede; animation-duration: .3s; }
-:root[data-vt="push"]::view-transition-new(page) { animation-name: vt-slide-in; }
-/* pop: the reverse — the top screen slides away, the one beneath comes forward */
-:root[data-vt="pop"]::view-transition-old(page) { animation-name: vt-slide-out; z-index: 1; }
-:root[data-vt="pop"]::view-transition-new(page) { animation-name: vt-emerge; }
-/* tab switches: short directional glide with depth blur */
-:root[data-vt="next"]::view-transition-old(page) { animation-name: vt-tab-out; --vt-s: 1; animation-duration: .28s; }
-:root[data-vt="next"]::view-transition-new(page) { animation-name: vt-tab-in; --vt-s: 1; }
-:root[data-vt="prev"]::view-transition-old(page) { animation-name: vt-tab-out; --vt-s: -1; animation-duration: .28s; }
-:root[data-vt="prev"]::view-transition-new(page) { animation-name: vt-tab-in; --vt-s: -1; }
-/* zoom: like opening an app from the home screen */
-:root[data-vt="zoom"]::view-transition-old(page) { animation-name: vt-zoom-out; animation-duration: .28s; }
-:root[data-vt="zoom"]::view-transition-new(page) { animation-name: vt-zoom-in; animation-duration: .34s; }
-
-@keyframes vt-slide-in {
-  from { transform: translate3d(calc(var(--vt-d) * 72vw), 0, 0); opacity: 0; }
-  30% { opacity: 1; }
-  to { transform: none; opacity: 1; }
-}
-@keyframes vt-recede {
-  to { transform: translate3d(calc(var(--vt-d) * -26vw), 0, 0) scale(.92); opacity: 0; filter: blur(8px) brightness(.6); }
-}
-@keyframes vt-slide-out {
-  from { transform: none; opacity: 1; }
-  70% { opacity: .9; }
-  to { transform: translate3d(calc(var(--vt-d) * 80vw), 0, 0); opacity: 0; }
-}
-@keyframes vt-emerge {
-  from { transform: translate3d(calc(var(--vt-d) * -26vw), 0, 0) scale(.92); opacity: 0; filter: blur(8px) brightness(.6); }
-  to { transform: none; opacity: 1; filter: none; }
-}
-@keyframes vt-tab-out {
-  to { transform: translate3d(calc(var(--vt-d) * var(--vt-s) * -9vw), 0, 0) scale(.95); opacity: 0; filter: blur(10px); }
-}
-@keyframes vt-tab-in {
-  from { transform: translate3d(calc(var(--vt-d) * var(--vt-s) * 14vw), 0, 0) scale(.97); opacity: 0; filter: blur(10px); }
-  45% { opacity: 1; filter: blur(0); }
-  to { transform: none; opacity: 1; filter: none; }
-}
-@keyframes vt-zoom-out { to { transform: scale(.9); opacity: 0; filter: blur(10px); } }
-@keyframes vt-zoom-in {
-  from { transform: scale(1.12); opacity: 0; filter: blur(14px); }
-  45% { opacity: 1; filter: blur(0); }
-  to { transform: none; opacity: 1; filter: none; }
-}
-
-/* shared portrait: card → profile morph with the same curve as the page */
-::view-transition-group(portrait) { animation-duration: .36s; animation-timing-function: var(--ios); z-index: 2; }
-::view-transition-old(portrait), ::view-transition-new(portrait) { animation-duration: .36s; animation-timing-function: var(--ios); }
-/* only one side has a portrait (e.g. profile → news): let it leave/arrive with the page instead of hanging in place */
-::view-transition-old(portrait):only-child { animation: vt-zoom-out .28s var(--ios) both; }
-::view-transition-new(portrait):only-child { animation: vt-zoom-in .34s var(--ios) both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }

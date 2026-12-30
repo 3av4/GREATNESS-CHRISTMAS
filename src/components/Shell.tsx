@@ -7,7 +7,7 @@ import WinterWorld, { type EngineState } from "./world/WinterWorld";
 import type { SceneMode, World } from "./world/scene";
 import Intro from "./intro/Intro";
 import LooseMascot from "./streak/LooseMascot";
-import { installLinkTransitions, registerRouter } from "@/lib/pageTransition";
+import { registerRouter } from "@/lib/pageTransition";
 
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -19,7 +19,6 @@ export default function Shell({ children }: { children: ReactNode }) {
   const onState = useCallback((s: EngineState) => setEngine(s), []);
 
   useEffect(() => { registerRouter(router); }, [router]);
-  useEffect(() => installLinkTransitions(), []);
 
   useEffect(() => {
     let seen = false;
