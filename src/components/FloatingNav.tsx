@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
+import { navigate } from "@/lib/pageTransition";
 import { Trash2 } from "lucide-react";
 
 const I = ({ d }: { d: string }) => (
@@ -22,7 +23,6 @@ const ICONS = {
 export default function FloatingNav() {
   const { tr, mode, isStaff, notices, markNoticesRead, clearNotices, chatUnread, lang } = useApp();
   const path = usePathname();
-  const router = useRouter();
   const [mini, setMini] = useState(false);
   const [open, setOpen] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -86,7 +86,7 @@ export default function FloatingNav() {
             </div>
             {!notices.length && <p className="muted py-4 text-center text-sm">{tr("لا توجد إشعارات بعد.", "No notifications yet.")}</p>}
             {notices.map((n) => (
-              <button key={n.id} className={`notice ${n.read ? "" : "unread"}`} onClick={() => { markNoticesRead(); setOpen(false); router.push(n.url?.startsWith("/") ? n.url : "/"); }}>
+              <button key={n.id} className={`notice ${n.read ? "" : "unread"}`} onClick={() => { markNoticesRead(); setOpen(false); navigate(n.url?.startsWith("/") ? n.url : "/"); }}>
                 <b>{n.title}</b>
                 {n.body && <span className="muted">{n.body}</span>}
               </button>

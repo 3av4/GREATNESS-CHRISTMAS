@@ -117,24 +117,11 @@ export default function MemberCard({ member }: { member: Member }) {
     e.currentTarget.style.setProperty("--ry", "0deg");
   };
 
-  // shared-element transition from the card portrait into the profile
+  // the shared portrait + iOS push are handled by the global link transition (lib/pageTransition)
   const open = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    const href = `/members/${member.id}`;
-    const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown };
-    if (!doc.startViewTransition || !prefs.motion) return router.push(href);
-    const portrait = e.currentTarget.querySelector<HTMLElement>("[data-portrait]");
-    if (portrait) portrait.style.viewTransitionName = "portrait";
-    doc.startViewTransition(() => new Promise<void>((resolve) => {
-      const started = Date.now();
-      const wait = () => {
-        if (document.querySelector("[data-profile]") || Date.now() - started > 1500) resolve();
-        else setTimeout(wait, 16);
-      };
-      router.push(href);
-      wait();
-    }));
+    router.push(`/members/${member.id}`);
   };
 
   return (
