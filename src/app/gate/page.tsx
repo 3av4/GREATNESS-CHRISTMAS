@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
-import { useRouter } from "next/navigation";
+import { navigate } from "@/lib/pageTransition";
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
@@ -10,7 +10,6 @@ import { MEMBERS, RANKS } from "@/lib/members";
 
 export default function GatePage() {
   const { tr, lang, login, member, logout, enterOffline, leaveOffline, guestName, mode } = useApp();
-  const router = useRouter();
   const [id, setId] = useState("");
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
@@ -25,7 +24,7 @@ export default function GatePage() {
     setBusy(true);
     try {
       await login(id, pw);
-      router.push("/");
+      navigate("/");
     } catch (error) {
       const code = (error as { code?: string }).code ?? "";
       const noAccount = error instanceof Error && error.message === "no-account";
@@ -51,7 +50,7 @@ export default function GatePage() {
         {member ? (
           <div className="mt-6 grid gap-3">
             <p>{tr("أنت مسجّل الدخول باسم", "Signed in as")} <b>{lang === "ar" ? member.nick : member.nickEn}</b></p>
-            <button className="lg lg-primary" onClick={() => router.push("/")}>{tr("دخول", "Enter")}</button>
+            <button className="lg lg-primary" onClick={() => navigate("/")}>{tr("دخول", "Enter")}</button>
             <button className="lg" onClick={() => logout()}>{tr("تسجيل الخروج", "Logout")}</button>
           </div>
         ) : (
@@ -73,8 +72,8 @@ export default function GatePage() {
             </div>
             {err && <p className="error text-center" role="alert">{err}</p>}
             <button className="lg lg-primary w-full" disabled={busy} data-loading={busy}>{tr("تسجيل الدخول", "Login")}</button>
-            {canOffline && <button type="button" className="lg w-full" onClick={() => { enterOffline(); router.push("/"); }}>{tr("متابعة للقراءة فقط", "Continue read-only")}</button>}
-            <button type="button" className="lg w-full" onClick={() => { if (mode === "offline") leaveOffline(); router.push("/"); }}>{tr("الدخول كزائر", "Continue as guest")}</button>
+            {canOffline && <button type="button" className="lg w-full" onClick={() => { enterOffline(); navigate("/"); }}>{tr("متابعة للقراءة فقط", "Continue read-only")}</button>}
+            <button type="button" className="lg w-full" onClick={() => { if (mode === "offline") leaveOffline(); navigate("/"); }}>{tr("الدخول كزائر", "Continue as guest")}</button>
             <p className="muted text-center text-xs">{tr("اسمك كزائر:", "Your guest name:")} {guestName}</p>
           </form>
         )}
