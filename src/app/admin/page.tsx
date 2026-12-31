@@ -25,7 +25,7 @@ function useAction() {
 const del = (path: string) => remove(ref(fbDb(), path));
 
 function Stat({ label, value }: { label: string; value: ReactNode }) {
-  return <div className="glass panel text-center"><div className="stat chrome-text">{value}</div><div className="muted text-sm">{label}</div></div>;
+  return <div className="admin-stat glass panel text-center"><div className="stat chrome-text">{value}</div><div className="muted text-sm">{label}</div></div>;
 }
 function ChannelCount({ channel }: { channel: Channel }) {
   const { data } = useValue<Record<string, unknown>>(`messages/${channel.id}`, 500);
@@ -321,10 +321,12 @@ function Admin() {
   const tabs = TABS.filter((t) => isSuper || t.owner);
   const current = tabs.find((t) => t.id === tab) ?? tabs[0];
   return (
-    <div className="mx-auto max-w-4xl">
-      <h1 className="title chrome-text text-center">{tr("لوحة الإدارة", "Admin Panel")}</h1>
-      <p className="muted mb-3 text-center text-sm">{isSuper ? "SUPER ADMIN" : "OWNER"}</p>
-      <div className="mb-4 flex justify-center"><div className="lg-group justify-center">{tabs.map((t) => <button key={t.id} className="lg lg-sm" aria-pressed={current.id === t.id} onClick={() => setTab(t.id)}>{tr(t.ar, t.en)}</button>)}</div></div>
+    <div className="admin-page mx-auto max-w-4xl">
+      <header className="admin-header">
+        <h1 className="title chrome-text text-center">{tr("لوحة الإدارة", "Admin Panel")}</h1>
+        <p className="admin-role muted mb-3 text-center text-sm">{isSuper ? "SUPER ADMIN" : "OWNER"}</p>
+      </header>
+      <div className="admin-tabbar mb-4 flex justify-center"><div className="admin-tabs lg-group justify-center">{tabs.map((t) => <button key={t.id} className="lg lg-sm" aria-pressed={current.id === t.id} onClick={() => setTab(t.id)}>{tr(t.ar, t.en)}</button>)}</div></div>
       <current.View />
     </div>
   );

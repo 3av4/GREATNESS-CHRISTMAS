@@ -65,7 +65,7 @@ function Chat() {
   const pick = (v: { c?: string; dm?: string }) => { setSel(v); setSide(false); };
 
   return (
-    <div className="chat" data-side={side}>
+    <div className="chat chat-page" data-side={side}>
       <aside className="glass chat-side">
         <p className="kicker">GREATNESS CHAT</p>
         <h2 className="my-2 font-black">{tr("القنوات", "Channels")}</h2>

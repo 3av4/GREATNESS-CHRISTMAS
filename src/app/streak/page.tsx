@@ -135,7 +135,7 @@ export default function RankPage() {
   };
 
   return (
-    <div className="rk">
+    <div className="rk ranking-page">
       <header className="rk-head">
         <p className="kicker">GREATNESS 2.0</p>
         <h1 className="title chrome-text">{tr("الترتيب", "RANKING")}</h1>

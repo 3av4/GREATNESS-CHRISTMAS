@@ -18,7 +18,7 @@ function Comments({ id }: { id: string }) {
   const list = (entries<Omit<Comment, "id">>(data) as Comment[]).sort((a, b) => a.createdAt - b.createdAt);
   const [text, setText] = useState("");
   return (
-    <div className="mt-3 border-t border-[var(--line)] pt-3">
+    <div className="comments mt-3 border-t border-[var(--line)] pt-3">
       {list.map((c) => (
         <div key={c.id} className="flex items-start gap-2 py-1 text-sm">
           <p className="flex-1"><b>{c.name}:</b> <span dir="auto">{c.text}</span></p>
@@ -27,7 +27,7 @@ function Comments({ id }: { id: string }) {
       ))}
       {!list.length && <p className="muted text-sm">{tr("لا تعليقات بعد.", "No comments yet.")}</p>}
       {mode !== "offline" && (
-        <form className="mt-2 flex gap-2" onSubmit={async (e) => {
+        <form className="comments-form mt-2 flex gap-2" onSubmit={async (e) => {
           e.preventDefault();
           if (!member || !user) return promptSignIn(tr("التعليق متاح للأعضاء.", "Commenting is for members."));
           if (!text.trim()) return;
@@ -56,37 +56,39 @@ export default function NewsPage() {
   const date = (t: number | string) => new Date(t).toLocaleDateString(lang === "ar" ? "ar" : "en", { dateStyle: "long" });
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <header className="mb-6 text-center">
+    <div className="news-page mx-auto max-w-3xl">
+      <header className="page-header mb-6 text-center">
         <p className="kicker">GREATNESS NEWS</p>
         <h1 className="title chrome-text">{tr("أخبار العظمة", "Greatness News")}</h1>
-        <div className="lg-group mt-3 justify-center">
+        <div className="news-tabs lg-group mt-3 justify-center">
           {tabs.map(([k, l]) => <button key={k} className="lg lg-sm" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}
         </div>
         {isSuper && <div className="mt-3"><Link href="/admin?tab=news" className="lg lg-sm"><PenLine /> {tr("إدارة النشر", "Manage publishing")}</Link></div>}
       </header>
       {error && !items.length && <div className="glass panel error text-center">{tr("تعذّر تحميل الأخبار.", "Could not load news.")}</div>}
       {tab === "events" ? (
-        <div className="grid gap-4">
+        <div className="news-list grid gap-4">
           {events.map((ev) => (
-            <article key={ev.id} className="glass panel">
+            <article key={ev.id} className="news-card glass panel">
               <h2 className="text-xl font-black"><CalendarDays size={20} strokeWidth={2.2} className="ic-inline" />{ev.title}</h2>
-              <p className="muted text-sm">{date(ev.date)}{ev.location ? ` · ${ev.location}` : ""}</p>
+              <p className="news-meta muted text-sm">{date(ev.date)}{ev.location ? ` · ${ev.location}` : ""}</p>
               {ev.description && <p className="mt-2 whitespace-pre-wrap">{ev.description}</p>}
             </article>
           ))}
           {!events.length && <div className="glass panel muted text-center">{tr("لا توجد فعاليات معلنة.", "No events announced.")}</div>}
         </div>
       ) : (
-        <div className="grid gap-4">
+        <div className="news-list grid gap-4">
           {shown.map((n) => (
-            <article key={n.id} className="glass panel">
+            <article key={n.id} className="news-card glass panel">
               <h2 className="text-xl font-black">{n.pinned && <Pin size={18} strokeWidth={2.4} className="ic-inline" />}{n.title}</h2>
-              <p className="muted text-xs">{n.authorName} · {date(n.createdAt)}</p>
-              {n.image && /^(data:image\/|https:\/\/)/.test(n.image) && <img src={n.image} alt="" className="mt-3 w-full rounded-2xl" />}
+              <p className="news-meta muted text-xs">{n.authorName} · {date(n.createdAt)}</p>
+              {n.image && /^(data:image\/|https:\/\/)/.test(n.image) && <img src={n.image} alt="" className="news-image mt-3 w-full rounded-2xl" />}
               <p className="mt-3 whitespace-pre-wrap" dir="auto">{n.body}</p>
-              {n.link?.startsWith("https://") && <a className="lg lg-sm mt-3" href={n.link} target="_blank" rel="noreferrer"><ExternalLink /> {tr("فتح الرابط", "Open link")}</a>}
-              <div className="mt-3"><button className="lg lg-sm" onClick={() => setOpen(open === n.id ? null : n.id)}><MessageCircle /> {tr("التعليقات", "Comments")}</button></div>
+              <div className="news-actions">
+                {n.link?.startsWith("https://") && <a className="lg lg-sm" href={n.link} target="_blank" rel="noreferrer"><ExternalLink /> {tr("فتح الرابط", "Open link")}</a>}
+                <button className="lg lg-sm" onClick={() => setOpen(open === n.id ? null : n.id)}><MessageCircle /> {tr("التعليقات", "Comments")}</button>
+              </div>
               {open === n.id && <Comments id={n.id} />}
             </article>
           ))}

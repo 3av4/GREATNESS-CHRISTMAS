@@ -84,8 +84,16 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
   const reveal = ramp(19.3, 20.6, t);
   const out = ramp(23.6, DURATION, t);
   const word = ramp(15, 16.4, t);
-  // Restore the original names reveal: a soft fade with the previous circular mask.
+  // A soft diagonal wipe reveals the official names artwork, while a colour layer gives it a
+  // metallic cyan/violet finish. The wipe is removed at the end so no edge is clipped.
   const names = ramp(16.6, 18.8, t);
+  const namesMask = names >= 1 ? "none" : `linear-gradient(110deg, #000 0%, #000 ${names * 100}%, transparent ${Math.min(100, names * 100 + 18)}%)`;
+  // The reflection starts as a distant, blurred light and gradually resolves into the star's
+  // mirror image as the star approaches. It settles back only after the identity has arrived.
+  const reflection = ramp(5.2, 12.8, t);
+  const reflectionClear = ramp(7.2, 13, t);
+  const reflectionBlur = 7 - 6.6 * reflectionClear;
+  const reflectionMask = `linear-gradient(180deg, rgba(0,0,0,${0.22 + 0.78 * reflectionClear}) 0%, rgba(0,0,0,${0.08 + 0.62 * reflectionClear}) 42%, transparent 86%)`;
   const cssStar = engine === "css" || engine === "loading";
   const motto = "أشخاص اختاروا أن يكونوا عظماء".split(" ");
 
@@ -113,14 +121,23 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
           </div>
         </div>
       )}
-      {/* A restrained reflection only: no horizon lines, beams or ripples. */}
+      {/* A line-free reflection: its blur, scale and opacity resolve with the approaching star. */}
       <div className="intro-sea" aria-hidden="true">
-        <span className="sea-glow" style={{ opacity: 0.08 + 0.22 * ramp(5, 9, t) }} />
+        <span
+          className="sea-glow"
+          style={{
+            opacity: 0.04 + 0.3 * reflection,
+            transform: `translateX(-50%) scale(${0.82 + 0.18 * reflection})`,
+          }}
+        />
         <span
           className="sea-mirror"
           style={{
-            opacity: 0.34 * ramp(5.4, 8.6, t) * (1 - 0.5 * reveal),
-            transform: `translateX(-50%) scale(${0.94 + 0.06 * ramp(5, 13, t)})`,
+            opacity: 0.82 * reflection * (1 - 0.42 * reveal),
+            transform: `translateX(-50%) translateY(${(1 - reflection) * 14}px) scale(${0.78 + 0.22 * reflection})`,
+            filter: `blur(${reflectionBlur}px) saturate(${105 + reflectionClear * 20}%) brightness(${92 + reflectionClear * 18}%)`,
+            WebkitMaskImage: reflectionMask,
+            maskImage: reflectionMask,
           }}
         >
           <img src="/brand/star.webp" alt="" />
@@ -136,6 +153,7 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
           <Logo
             className="intro-logo"
             sheen
+            namesGradient
             layers={{
               bg: { opacity: ramp(13.4, 15.4, t), transform: `scale(${1.25 - ramp(13.1, 16, t) * 0.25})` },
               star: {
@@ -148,7 +166,15 @@ export default function Intro({ engine, worldRef, onDone }: { engine: EngineStat
                 transform: `perspective(600px) translateZ(${(1 - word) * 260}px) rotateX(${(1 - word) * 28}deg)`,
                 filter: `blur(${(1 - word) * 12}px) brightness(${1 + (1 - word) * 1.8})`,
               },
-              names: { opacity: names, clipPath: `circle(${names * 75}% at 50% 50%)` },
+              names: {
+                opacity: names,
+                WebkitMaskImage: namesMask,
+                maskImage: namesMask,
+                WebkitMaskSize: "100% 100%",
+                maskSize: "100% 100%",
+                WebkitMaskRepeat: "no-repeat",
+                maskRepeat: "no-repeat",
+              },
             }}
           />
         </div>
