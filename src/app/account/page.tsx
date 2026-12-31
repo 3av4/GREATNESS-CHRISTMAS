@@ -145,7 +145,7 @@ export default function AccountPage() {
   const clip = style.audio;
 
   return (
-    <div className="acc pg-grid">
+    <div className="acc pg-grid account-page">
       {/* ── who I am ── */}
       <section className="glass acc-hero">
         <div className="acc-hero-top">

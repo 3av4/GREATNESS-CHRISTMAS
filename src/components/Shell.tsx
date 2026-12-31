@@ -1,13 +1,14 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "./AppProvider";
 import FloatingNav from "./FloatingNav";
 import WinterWorld, { type EngineState } from "./world/WinterWorld";
 import type { SceneMode, World } from "./world/scene";
 import Intro from "./intro/Intro";
 import LooseMascot from "./streak/LooseMascot";
-import { registerRouter } from "@/lib/pageTransition";
+import NewYearExperience from "./new-year/NewYearExperience";
+import { registerRouter, setPageMotion } from "@/lib/pageTransition";
 
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -19,6 +20,11 @@ export default function Shell({ children }: { children: ReactNode }) {
   const onState = useCallback((s: EngineState) => setEngine(s), []);
 
   useEffect(() => { registerRouter(router); }, [router]);
+  const previousPath = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (previousPath.current !== null && previousPath.current !== path) setPageMotion(previousPath.current, path);
+    previousPath.current = path;
+  }, [path]);
 
   useEffect(() => {
     let seen = false;
@@ -59,6 +65,8 @@ export default function Shell({ children }: { children: ReactNode }) {
       <WinterWorld mode={scene} worldRef={worldRef} onState={onState} />
       {intro && !mustChangePassword && <Intro engine={engine} worldRef={worldRef} onDone={done} />}
       <div className={`app ${intro ? "app-hidden" : ""}`} inert={!!intro}>
+        {/* Keep the sign-in page itself unobstructed; guests see the campaign after continuing. */}
+        <NewYearExperience active={intro === false && !mustChangePassword && path !== "/gate"} />
         <FloatingNav />
         {mode === "offline" && <div className="banner glass">{tr("وضع القراءة فقط — تعذّر الاتصال بـ Firebase.", "Read-only mode — Firebase is unreachable.")}</div>}
         {dbBlocked && (

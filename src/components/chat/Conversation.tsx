@@ -376,7 +376,7 @@ export default function Conversation({ room, onBack }: { room: Room; onBack: () 
 
   return (
     <div className="glass chat-main">
-      <header className="flex items-center gap-2 border-b border-[var(--line)] p-2">
+      <header className="chat-header flex items-center gap-2 border-b border-[var(--line)] p-2">
         <button className="lg lg-sm lg-round min-[900px]:!hidden" onClick={onBack} aria-label={tr("رجوع", "Back")}><Menu /></button>
         <b className="flex flex-1 items-center gap-1 truncate">{room.title} {room.kind === "dm" && <Lock size={13} strokeWidth={2.4} />}
           {((room.kind === "dm" && dmStreak) || (room.kind === "channel" && chStreak)) && (

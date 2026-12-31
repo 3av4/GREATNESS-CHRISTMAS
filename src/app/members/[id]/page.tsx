@@ -33,11 +33,11 @@ export default function ProfilePage() {
     [tr("البلد", "Country"), lang === "ar" ? m.country : m.countryEn],
   ];
   return (
-    <div data-profile className="mx-auto max-w-4xl">
-      <Link href="/members" className="lg lg-sm mb-4">{lang === "ar" ? <ArrowRight /> : <ArrowLeft />} {tr("كل الأعضاء", "All members")}</Link>
-      <div className="grid items-start gap-6 md:grid-cols-[320px_1fr]">
+    <div data-profile className="profile-page mx-auto max-w-4xl">
+      <Link href="/members" className="profile-back lg lg-sm mb-4">{lang === "ar" ? <ArrowRight /> : <ArrowLeft />} {tr("كل الأعضاء", "All members")}</Link>
+      <div className="profile-layout grid items-start gap-6 md:grid-cols-[320px_1fr]">
         <div className="mcard mx-auto w-full max-w-[320px]" style={cardVars(s)}><CardFace member={m} style={s} /></div>
-        <div className="glass panel">
+        <div className="profile-details glass panel">
           <h1 className="title" style={{ color: s.nameColor }}>{lang === "ar" ? m.nick : m.nickEn}</h1>
           <div className="my-2 flex flex-wrap items-center gap-2">
             {msgP >= 1 && msgP <= 3 && <RankBadge place={msgP} label={tr("الأكثر رسائل", "Most messages")} />}
@@ -54,10 +54,10 @@ export default function ProfilePage() {
               {s.bio}
             </blockquote>
           )}
-          <dl className="mt-4">
+          <dl className="profile-facts mt-4">
             {facts.map(([k, v]) => <div className="row justify-between" key={k}><dt className="muted">{k}</dt><dd className="font-bold">{v}</dd></div>)}
           </dl>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="profile-actions mt-4 flex flex-wrap gap-2">
             <a className="lg lg-primary" href={m.instagram} target="_blank" rel="noreferrer"><InstagramIcon /> <span dir="ltr">{m.instagramHandle}</span></a>
             {me && me.id !== m.id && <Link className="lg" href={`/chat?dm=${m.id}`}><MessageCircle /> {tr("رسالة خاصة", "Direct message")}</Link>}
             {!me && mode !== "offline" && <button className="lg" onClick={() => promptSignIn(tr("سجّل الدخول لمراسلة الأعضاء.", "Sign in to message members."))}><MessageCircle /> {tr("رسالة خاصة", "Direct message")}</button>}
@@ -65,14 +65,14 @@ export default function ProfilePage() {
         </div>
       </div>
       {s.audio && (
-        <section className="glass panel mt-6">
+        <section className="profile-clip glass panel mt-6">
           <h2 className="text-xl font-black">{tr("مقطعي المفضّل", "My favourite clip")}</h2>
           <div className="mt-3">
             <AudioClip audio={s.audio} src={s.audio.sourceType === "upload" ? clipData ?? null : s.audio.urlOrData ?? null} autoStart />
           </div>
         </section>
       )}
-      {me?.id === m.id && <div className="mt-6"><Customizer /></div>}
+      {me?.id === m.id && <div className="profile-customizer mt-6"><Customizer /></div>}
     </div>
   );
 }
